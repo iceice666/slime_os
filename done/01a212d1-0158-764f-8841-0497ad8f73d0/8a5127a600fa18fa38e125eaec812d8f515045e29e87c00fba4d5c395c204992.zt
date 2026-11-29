@@ -1,0 +1,11 @@
+o ::= import "./schema.zt";
+r :: o.Witness = {
+  schema = o.schemaVersion;
+  item = "01a212d1-0158-764f-8841-0497ad8f73d0";
+  itemDigest = "8a5127a600fa18fa38e125eaec812d8f515045e29e87c00fba4d5c395c204992";
+  mainSha = "20b91eee96b6e9e34ad548aa7ee5da89b3fe11e4";
+  targets = { { target = "io_pci_binding_check"; closureDigest = "3e332223bc4855f7b79ef8e323e9e4d83833235c1a774fd9cf2908c0c35d7e4e"; negativeControlsRefused = 38; }; { target = "usb_xhci_descriptor_check"; closureDigest = "c0937101b9bfb09f3b9c8986407d46dd5ad29aea1ee27e9a9c969e4871c4c5dc"; negativeControlsRefused = 158; }; };
+  signer = "ci";
+  observedAt = "2026-11-29T18:40:32Z";
+};
+r
