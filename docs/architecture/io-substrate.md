@@ -120,9 +120,11 @@ root-private notification, and its driver acknowledges sequences as before.
 
 The root learns an arrival from the kernel alone and reads no device register to
 dispatch or acknowledge it. It holds at most four dispatch rows. Each takes one
-badge bit from the top four bits of the service word, which no task fault badge
-and no timer badge reach; a compile-time assertion in
-`slime-root/src/graph_runtime/services/io_resource.rs` holds this. A spoofed,
+badge bit from the top four bits of the service word. No task fault badge
+reaches them, and a compile-time assertion in
+`slime-root/src/graph_runtime/services/io_resource.rs` holds this. The timer
+badge, `SIGNAL_BADGE` in `slime-root/src/platform_timer.rs`, is 1, and no
+assertion holds it below those bits. A spoofed,
 repeated, or early acknowledgement is refused and counted. `just
 io_interrupt_wait_check` judges the path on qemu-arm-virt against QEMU's own
 trace of the line. No product driver uses it yet: virtio-rng, virtio-net, and
