@@ -5,7 +5,8 @@
 //! identity from that function's configuration space and writes nothing to a
 //! function whose identity differs. On a match it sizes BAR 0, places it at the
 //! base of the 32-bit memory window, routes its INTx pin, and enables memory
-//! decoding only: bus mastering stays off, because this binding grants no DMA.
+//! decoding. Bus mastering follows the DMA budget: the root enables it only for
+//! a function whose budget entry declares DMA pages, and I/O decoding stays off.
 //!
 //! Only the root reads or writes configuration space. A driver receives the
 //! BAR as an MMIO region and the INTx route as an interrupt source; it never
@@ -36,7 +37,7 @@ const BAR0: usize = 0x10;
 const BAR1: usize = 0x14;
 const INTERRUPT_LINE: usize = 0x3C;
 
-/// The command value a bound function holds: memory decoding, nothing else.
+/// The command value every bound function holds: memory decoding.
 pub const COMMAND_MEMORY: u16 = 0x0002;
 /// The command bit a function whose budget declares DMA adds: bus mastering.
 pub const COMMAND_MASTER: u16 = 0x0004;
