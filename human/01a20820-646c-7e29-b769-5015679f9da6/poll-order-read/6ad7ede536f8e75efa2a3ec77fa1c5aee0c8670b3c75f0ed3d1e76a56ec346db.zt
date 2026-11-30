@@ -1,0 +1,13 @@
+o ::= import "./schema.zt";
+r :: o.HumanRecord = {
+  schema = o.schemaVersion;
+  area = "";
+  requirement = "01a20820-646c-7e29-b769-5015679f9da6";
+  acceptance = "poll-order-read";
+  requirementsDigest = "6ad7ede536f8e75efa2a3ec77fa1c5aee0c8670b3c75f0ed3d1e76a56ec346db";
+  value = true;
+  note = "Read a29ed4db (#1268): the waiter polls once, after recv_blocking returns and supervision_status reports the termination; no yield or spin count orders it";
+  signer = "iceice666";
+  observedAt = "2026-11-30T09:52:12Z";
+};
+r
