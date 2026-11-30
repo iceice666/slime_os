@@ -1075,6 +1075,7 @@ def boot_controls(arm: Arm, boot: Boot, host: PcieHost, budget: Budget, version:
         ("completion carries an error", captured(1, lambda data, header: struct.pack_into("<i", data, header + 28, -121))),
         ("device returned other bytes", captured(1, flip_last_data_byte)),
         ("device saw a second transfer", Boot(transcript, trace, duplicate_records(capture))),
+        ("device saw the request alone", Boot(transcript, trace, capture[: record_offset(capture, 1)])),
     )
     slot = int(single(ADDRESSED, transcript, "addressed device").group("slot"))
 
@@ -1111,6 +1112,7 @@ def boot_controls(arm: Arm, boot: Boot, host: PcieHost, budget: Budget, version:
         unsent = transcript[: echo.start()] + transcript[echo.end() + 1 :]
         hid_cases += (
             ("driver reports no boot keyboard", text(edit(transcript, READY, lambda _m: f"[{DRIVER}] no boot keyboard port={arm.xhci_port}"))),
+            ("driver also reports no boot keyboard", text(insert_before(transcript, HALTED, f"[{DRIVER}] no boot keyboard port={arm.xhci_port}"))),
             ("ready names another slot", text(edit(transcript, READY, lambda m: replace_group(m, "slot", plus(m.group("slot"), 1))))),
             ("ready names endpoint 0x82", text(edit(transcript, READY, lambda m: replace_group(m, "endpoint", "82")))),
             ("ready names configuration 2", text(edit(transcript, READY, lambda m: replace_group(m, "configuration", "2")))),
