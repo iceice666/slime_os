@@ -29,7 +29,7 @@ item :: s.Item = (h.bug "01a229ff-7c15-7615-af32-ab133a9b6990" "crypto-advisory-
         "release_trust_check passes: verify_release accepts the signed release, and refuses every threshold, replay and rotation case the checker builds."
         { "release_trust_check"; };
       h.req "zenoh-xcheck-locked-build"
-        "zenoh_xcheck_check passes. Its locked build of verification/zenoh-xcheck resolves boot-contracts with the sha2 that Cargo.lock holds."
+        "zenoh_xcheck_check passes, including its locked build of verification/zenoh-xcheck."
         { "zenoh_xcheck_check"; };
     };
     acceptance = {
