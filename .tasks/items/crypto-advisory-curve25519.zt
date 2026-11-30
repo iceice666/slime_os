@@ -10,6 +10,8 @@ item :: s.Item = (h.bug "01a229ff-7c15-7615-af32-ab133a9b6990" "crypto-advisory-
       "Cargo.lock";
       "boot-contracts/Cargo.toml";
       "boot-contracts/src/sha256.rs";
+      "verification/zenoh-live/Cargo.lock";
+      "verification/zenoh-xcheck/Cargo.lock";
     };
     nonGoals = {
       h.nonGoal "An ignore entry or any other change to deny.toml. The decision upgrade-over-ignore gives the reason." h.agentDefault;
@@ -26,11 +28,15 @@ item :: s.Item = (h.bug "01a229ff-7c15-7615-af32-ab133a9b6990" "crypto-advisory-
       h.req "release-trust-holds"
         "release_trust_check passes: verify_release accepts the signed release, and refuses every threshold, replay and rotation case the checker builds."
         { "release_trust_check"; };
+      h.req "zenoh-xcheck-locked-build"
+        "zenoh_xcheck_check passes. Its locked build of verification/zenoh-xcheck resolves boot-contracts with the sha2 that Cargo.lock holds."
+        { "zenoh_xcheck_check"; };
     };
     acceptance = {
       h.observed "deny";
       h.observed "test_host";
       h.observed "release_trust_check";
+      h.observed "zenoh_xcheck_check";
     };
     invariants = {
       h.invariant "strict-verification-kept"
@@ -51,6 +57,11 @@ item :: s.Item = (h.bug "01a229ff-7c15-7615-af32-ab133a9b6990" "crypto-advisory-
         "ed25519-dalek 3.0.0 depends on sha2 0.11. Keeping 0.10 links two sha2 crates and two digest stacks into the root. The sha256 facade compiles unchanged against 0.11"
         h.agentDefault
         { "host-tests-pass"; };
+      h.decided "standalone-lockfiles-move-with-it"
+        "The change updates the lockfiles of verification/zenoh-xcheck and verification/zenoh-live, the two standalone workspaces that resolve boot-contracts."
+        "both hold sha2 0.10.9 through slime-components and boot-contracts, and cargo metadata --locked refuses each after the sha2 move. zenoh_xcheck_check builds with --locked. The zenoh-live build is not locked, and would rewrite its tracked lockfile in an operator's checkout"
+        h.agentDefault
+        { "zenoh-xcheck-locked-build"; };
     };
   };
 
