@@ -1,0 +1,65 @@
+{
+  formatVersion = 1;
+  commit = "996b4b6a85bf86280170e5e30c961bdc6d241442";
+  hostClass = {
+    devShell = "/nix/store/9bnlhap8980zx5nyc7m4nw3jq4gyi637-nix-shell.drv";
+    architecture = "aarch64";
+  };
+  runner = "ubuntu24-arm64-20261122.193.1";
+  images = [
+    {
+      name = "sel4-call";
+      derivationId = "977e5b9c42ba0dbd34fada0affd443c4b141fdf06bf52600af1a6dcfff2bd5bf";
+      generation = "34515f9efbaac078eeb3434fd2ce162e1598822a16d0536e71c4da54c455f8c1";
+      root = "40926788b8329fb56b7603eeb1c3cc423f7afff9fb21d1ad8b14dc95218fcf3d";
+      loader = "c9f83795d10d31e8b399df1923bc0ed87feffe9846b67b2611c92e261d2fd179";
+      image = "79ba8d680a02427bf61b5535ea5efd5b7bd174e0dceb0fd682494c6cd27778a0";
+      identityManifest = "ba296e7bdfcb907c2c5910d970ed4e5ac48328a863020a9db0b92a6321e6fe65";
+    };
+    {
+      name = "sel4-channel";
+      derivationId = "7630654200b78d8652b7ed42d56d5fd724975cd0f9e3a35bd1d3c73516e71ab9";
+      generation = "3a45f2266d08fbe21efed9e67e74b88ee88e1f656e09751236c7242ab16120bf";
+      root = "26fa5398825a90a1309588aff968fd38c926d1e85b45c0bdd82704c8e2f1ba72";
+      loader = "c9f83795d10d31e8b399df1923bc0ed87feffe9846b67b2611c92e261d2fd179";
+      image = "ad7d5563c59aa5c4bf3be7d95b5727320f525e8233bf758013c30d86722927c1";
+      identityManifest = "98c28d1c89ec2adfe6b1bf6c168590649ac9daccbbcfc4ac0c0fb818cafcb1b9";
+    };
+    {
+      name = "sel4-io-driver-reset-in-flight";
+      derivationId = "6fb76a164e836c5d6599f8e4e6ed1b723275a7913bace3e300d9d395d4faeaef";
+      generation = "61d4d5aa1d962507db8c95b8cf2b7c50b72291a5cc3366b792a7ed833396ee5c";
+      root = "337fc922a069ee4229e3aa799c6703c9396be452f1113c3afc063e8d4d30b393";
+      loader = "c9f83795d10d31e8b399df1923bc0ed87feffe9846b67b2611c92e261d2fd179";
+      image = "321052d9f6952dd006517ebba44f131ddf0d1463c6a05c35a3737d0e2c89f77d";
+      identityManifest = "adf2476a3309ecdf15773e630d64b4d9107fd7ba3b0b84828e56f4f51a382e2f";
+    };
+    {
+      name = "sel4-private-memory-adaptive-rv64";
+      derivationId = "a10af0c06dac2bf13aecec7ed631323ee82d300545f55d7f28f7ecd450ca9d3e";
+      generation = "09d2724dde989bdd71bf44db7ac7951d11963f6d68b095900961d6a1d1d6946a";
+      root = "b8e90a578fc9c6be423529b89623429241fa2dde8cf4f6243e1ecdbd149fa086";
+      loader = "3558546e919c80886ebf1f7b5ac070063445511a2cd2aa259c1e5d16ba9113f5";
+      image = "32ae6a3ad866ea9154149641e4f1967c56abfcc6bfdf7af270accc9517ad6808";
+      identityManifest = "d1b9c76c5c2e9c612ba82cd72def08dc2d716dd45fdd49dd3f15761598c68437";
+    };
+    {
+      name = "sel4-private-memory-stress-injected";
+      derivationId = "449b82b55c84bda4818ac8fc12c4a8759eac70a3bd440869b60d235dee6e1f67";
+      generation = "068eae81574d9476b390b42bcbfae12beb4d60d3b98903963d3a126f2d17b918";
+      root = "b6622b88ad9aa1f849d789d334e65b2edf58f2e9399a8fcdb1d3dc78594f608b";
+      loader = "c9f83795d10d31e8b399df1923bc0ed87feffe9846b67b2611c92e261d2fd179";
+      image = "cdb9cf3af2727c61d2ea1b5d298122ec84b9bc96be65a52e7008377ec3821c3b";
+      identityManifest = "ec927d051fcb255a30704552ab86675d3d9724f6827b9c42faa2848f69802532";
+    };
+    {
+      name = "sel4-zenoh";
+      derivationId = "209a253a59956cca1bc3c67d7056284f0bce1e145917abb8c66ee3a8d74f7a6e";
+      generation = "1fe7bb517385778296d7eb050e24d14982ceb2ee3caf3d037156921033c93f6d";
+      root = "ae70135530b82ec4ecca6ea40b55a476a21a350308b9c73c6066eec6c3fee2e6";
+      loader = "c9f83795d10d31e8b399df1923bc0ed87feffe9846b67b2611c92e261d2fd179";
+      image = "8e6e80fa892fd9cda645d3a856922c8769fbdd12f8483888aa0f13d29e8e4e78";
+      identityManifest = "74aa336644aabc1ad66823b0c1426b2d89e5ff80e820ff6dec977dfbb0c270b0";
+    };
+  ];
+}
