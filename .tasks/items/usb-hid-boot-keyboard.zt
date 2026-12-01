@@ -53,7 +53,7 @@ item :: s.Item = (h.task "01a22c99-9452-75ca-8d41-65493a468a27" "usb-hid-boot-ke
         "The driver then issues SET_CONFIGURATION with the configuration's value 1, and SET_PROTOCOL(boot) to interface 0. The capture holds the two requests in that order, each with a successful completion."
         { "usb_hid_keyboard_check"; };
       h.req "waits-for-the-key"
-        "The driver rings endpoint 1 IN's doorbell only after SET_PROTOCOL completes, then reports that the keyboard is ready. The harness sends the key through the monitor only after that line and the last line of init's teardown. The capture holds at least two identical submissions before the press, so the device NAKed the queued transfer at least once."
+        "The driver rings endpoint 1 IN's doorbell only after SET_PROTOCOL completes, then reports that the keyboard is ready. The harness sends the key through the monitor only after that line. The capture holds at least two identical submissions before the press, so the device NAKed the queued transfer at least once."
         { "usb_hid_keyboard_check"; };
       h.req "reads-press-and-release"
         "Exactly two 8-byte interrupt IN transfers complete. The capture holds the press report, with the boot's usage in byte 2 and no modifier, then the empty release report, each after one or more identical submissions and nothing after the release. The driver reports both reports and the usage: 0x04 for `a` in the full-speed keyboard boot, 0x1d for `z` in the high-speed keyboard boot."
