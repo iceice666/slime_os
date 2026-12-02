@@ -26,6 +26,7 @@ item :: s.Item = (h.task "01a231fe-327f-7853-9e5a-a9f5f4acc501" "usb-mass-storag
       h.nonGoal "Moving `scripts/check/check-usb-xhci-descriptor.py` onto `scripts/lib/usbmon_capture.py`. That checker grades usb-hid-boot-keyboard, so the move is a separate decision." h.agentDefault;
       h.nonGoal "The update of `docs/architecture/io-substrate.md` and a row in `docs/reference/just-targets.md`. The devloop judge gives `docs/` the process class, so a documentation PR after the implementation carries both." h.agentDefault;
       h.nonGoal "PCI, xHCI or USB storage on x86 q35, riscv-virt or the Framework." h.agentDefault;
+      h.nonGoal "An observation of the transfer-level wait that the decision one-transfer-at-a-time states. A driver that queues the data stage and the status wrapper before one doorbell leaves the same capture and trace." (h.fromHuman "接受：加 nonGoal (Recommended)" "Claude Code session 5b30bbd6-60a5-4ae0-bfe5-9ea4d2c9d913, 2026-12-02, accepting the planning review's finding that the exam does not observe the wait of one-transfer-at-a-time");
       h.nonGoal "QEMU 11.0.1's capture keeps at most 256 bytes of a transfer's data. The exam compares the rest of each block with the disk image through the driver's report and the trace's disk reads." h.agentDefault;
       h.nonGoal "The pinned descriptors, INQUIRY data, sense data, trace event names and formats, and the GIC's IRQ numbering are those of QEMU 11.0.1. A change of the QEMU pin needs a planning PR that checks them again." h.agentDefault;
       h.nonGoal "The exam reads no endpoint context, so it does not judge the bulk endpoints' packet size or burst. A completed transfer shows that QEMU accepted each endpoint." h.agentDefault;
@@ -68,7 +69,7 @@ item :: s.Item = (h.task "01a231fe-327f-7853-9e5a-a9f5f4acc501" "usb-mass-storag
         "The INQUIRY data equals the pinned QEMU disk identity in the capture and in the driver's report. The capacity equals the boot's disk: last block 2047 at SuperSpeed, 776 at high speed, of 512 bytes."
         { "usb_mass_storage_check"; };
       h.req "reads-first-and-last-block"
-        "QEMU's trace records two disk reads, of block 0 and of the last block, one block each. The driver reports both blocks, and every byte equals the disk image. The capture's kept bytes also equal it."
+        "QEMU's trace records two disk reads, of block 0 and of the last block, one block each. The driver reports both blocks in four lines of 128 bytes each, and every byte equals the disk image. The capture's kept bytes also equal it."
         { "usb_mass_storage_check"; };
       h.req "events-arrive-by-interrupt"
         "While the controller runs, QEMU's GIC trace shows the function's INTA line raised, taken by the CPU, then lowered. The driver reports at least one interrupt."
@@ -83,13 +84,13 @@ item :: s.Item = (h.task "01a231fe-327f-7853-9e5a-a9f5f4acc501" "usb-mass-storag
         "The keyboard, tablet and high-speed keyboard boots of the HID exam still pass with the changed driver."
         { "usb_hid_keyboard_check"; };
       h.req "controls-are-refused"
-        "The judge refuses 300 inputs: 10 corrupted manifests and, in each of the two boots, 145 corrupted serial transcripts, traces, device captures and disk images."
+        "The judge refuses 302 inputs: 10 corrupted manifests and, in each of the two boots, 146 corrupted serial transcripts, traces, device captures and disk images."
         { "usb_mass_storage_check"; };
     };
     acceptance = {
       h.observedWhere "usb_mass_storage_check" {
-        h.count "casesObserved" 232;
-        h.count "negativeControlsRefused" 300;
+        h.count "casesObserved" 248;
+        h.count "negativeControlsRefused" 302;
       };
       h.observed "usb_hid_keyboard_check";
     };

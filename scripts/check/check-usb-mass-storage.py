@@ -525,6 +525,11 @@ def judge_boot(arm: Arm, boot: Boot, host: PcieHost, budget: Budget) -> int:
     expected = [(lba, offset) for lba in (0, arm.last_lba) for offset in range(0, BLOCK_BYTES, BLOCK_LINE_BYTES)]
     tally.require([(int(line.group("lba")), int(line.group("offset"))) for line in lines] == expected, f"the driver reports block lines {[(line.group('lba'), line.group('offset')) for line in lines]}")
     tally.require(lines[0].start() > capacity.end(), "a block is reported before the capacity")
+    for line in lines:
+        tally.require(
+            len(line.group("bytes")) == 2 * BLOCK_LINE_BYTES,
+            f"the block {line.group('lba')} line at offset {line.group('offset')} holds {len(line.group('bytes')) // 2} bytes, expected {BLOCK_LINE_BYTES}",
+        )
     reported: dict[int, bytes] = {}
     for line in lines:
         reported[int(line.group("lba"))] = reported.get(int(line.group("lba")), b"") + bytes.fromhex(line.group("bytes"))
@@ -830,6 +835,11 @@ def boot_controls(arm: Arm, boot: Boot, host: PcieHost, budget: Budget) -> int:
         copied = edit(copied, BLOCK, lambda m, value=value: replace_group(m, "bytes", value), 4 + index)
     text("the last block reports the first block's bytes", copied)
     text("a block before the capacity", move_line_before(transcript, BLOCK, CAPACITY))
+    resized = transcript
+    joined = first_block[0] + first_block[1]
+    for index, value in enumerate((joined[: 2 * 100], joined[2 * 100 :])):
+        resized = edit(resized, BLOCK, lambda m, value=value: replace_group(m, "bytes", value), index)
+    text("block lines of 100 and 156 bytes", resized)
     text("no halt line", drop_line(transcript, HALTED))
     text("no interrupt", edit(transcript, HALTED, lambda m: replace_group(m, "interrupts", "0")))
     text("no completion line", drop_line(transcript, COMPLETE))
