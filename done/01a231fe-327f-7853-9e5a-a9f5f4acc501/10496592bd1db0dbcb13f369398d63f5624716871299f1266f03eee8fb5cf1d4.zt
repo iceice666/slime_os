@@ -1,0 +1,11 @@
+o ::= import "./schema.zt";
+r :: o.Witness = {
+  schema = o.schemaVersion;
+  item = "01a231fe-327f-7853-9e5a-a9f5f4acc501";
+  itemDigest = "10496592bd1db0dbcb13f369398d63f5624716871299f1266f03eee8fb5cf1d4";
+  mainSha = "8c9c827629d3264040358daeedf838dc113fecd8";
+  targets = { { target = "usb_hid_keyboard_check"; closureDigest = "53a4f8bc5d4fa8c34702b59b32d10eca2902e6f7044937f423278016b7620478"; negativeControlsRefused = 336; }; { target = "usb_mass_storage_check"; closureDigest = "5895a126da35737c286839f8e8eb7615cce79fb4e2a84c18b10692c7959f8502"; negativeControlsRefused = 302; }; };
+  signer = "ci";
+  observedAt = "2026-12-03T06:52:58Z";
+};
+r
