@@ -1,0 +1,11 @@
+o ::= import "./schema.zt";
+r :: o.Witness = {
+  schema = o.schemaVersion;
+  item = "01a23fcd-d51a-75f6-aaa3-96eac4fc116a";
+  itemDigest = "8ded206ab2ea3164852a9349165d08702a9d5db859a30b09e329103f3bf815a4";
+  mainSha = "ad2e790fa896638e61268be435156a6d3173d49e";
+  targets = { { target = "zenoh_rmw_check"; closureDigest = "846e8a41a27a5df723364aa830f6d62210e5799c2486ce81a9f3e325677ce519"; negativeControlsRefused = 182; }; { target = "zenoh_rmw_client_check"; closureDigest = "9f8926cce0102f3b3781d3f70571f450b6b925d5fa6760ea1106b2c822e75697"; negativeControlsRefused = 52; }; { target = "zenoh_rmw_client_put_check"; closureDigest = "ecab8dfbce1244de18f37fc51334eed3d2afa5c618f17d27d0405d08b429b1c8"; negativeControlsRefused = 66; }; { target = "zenoh_rmw_data_check"; closureDigest = "cf37b16622edf8047e12f228e5553f1bd7997634fe45b727e9c17edea99a6331"; negativeControlsRefused = 208; }; { target = "zenoh_rmw_data_link_check"; closureDigest = "f5e03dfcf98acd402c27ada23696967f9ad222034ac2b8d70c65fe8ee16b6f8b"; negativeControlsRefused = 143; }; { target = "zenoh_rmw_graph_check"; closureDigest = "4c8eae5efcf37247494ee8708a8e647f31bd78a93ba0a3de9218f5fd659913e3"; negativeControlsRefused = 196; }; { target = "zenoh_rmw_graph_client_check"; closureDigest = "70388ab9989ab9e92db595154add08e9516f495e879c41d98642ffef7d979048"; negativeControlsRefused = 112; }; { target = "zenoh_rmw_graph_put_check"; closureDigest = "5e809f741abbc6120e187d60b43557ad454a672e308a1bb3350bcf328354eecf"; negativeControlsRefused = 68; }; { target = "zenoh_rmw_link_check"; closureDigest = "51aa7b0294b474bceaba0667d8fd7d8b22ef09da60ba4797bdadb6e700cd027e"; negativeControlsRefused = 236; }; { target = "zenoh_rmw_router_link_check"; closureDigest = "b4a2fe8f5223938ffee0dc60ab82ca476773ca5803f7318d46fa67404fef6542"; negativeControlsRefused = 113; }; };
+  signer = "ci";
+  observedAt = "2026-12-04T14:49:21Z";
+};
+r
