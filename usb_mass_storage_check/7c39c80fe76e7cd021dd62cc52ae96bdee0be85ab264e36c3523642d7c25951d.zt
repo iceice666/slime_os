@@ -1,0 +1,14 @@
+o ::= import "./schema.zt";
+r :: o.Record = {
+  schema = o.schemaVersion;
+  target = "usb_mass_storage_check";
+  closureDigest = "7c39c80fe76e7cd021dd62cc52ae96bdee0be85ab264e36c3523642d7c25951d";
+  passed = true;
+  exitCode = 0;
+  counts = { { key = "casesObserved"; value = 248; }; { key = "negativeControlsRefused"; value = 302; }; };
+  flags = {;};
+  observedAt = "2026-12-04T10:01:02Z";
+  runner = "ci";
+  toolchain = { { name = "rustc"; version = "nightly-2026-05-26"; }; { name = "zutai"; version = "b667e3c5018e69a3f8e39948a73a6c57c514de6e"; }; };
+};
+r
