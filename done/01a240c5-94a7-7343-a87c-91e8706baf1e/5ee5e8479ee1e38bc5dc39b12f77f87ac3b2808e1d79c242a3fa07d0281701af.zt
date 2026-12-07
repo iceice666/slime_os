@@ -1,0 +1,11 @@
+o ::= import "./schema.zt";
+r :: o.Witness = {
+  schema = o.schemaVersion;
+  item = "01a240c5-94a7-7343-a87c-91e8706baf1e";
+  itemDigest = "5ee5e8479ee1e38bc5dc39b12f77f87ac3b2808e1d79c242a3fa07d0281701af";
+  mainSha = "ee3eb302e19bbcdf3957cde86c80424d654891f5";
+  targets = { { target = "zenoh_rmw_check"; closureDigest = "1dbca931aaff23671683575d11c96a6e3bc691cbaa22aef13de66418f0d3985c"; negativeControlsRefused = 182; }; { target = "zenoh_rmw_client_check"; closureDigest = "43b340a0b0f9b6ea951396038fc11284be4d2b2b5df9f683b00816b39db7f1b4"; negativeControlsRefused = 52; }; { target = "zenoh_rmw_client_put_check"; closureDigest = "0f80b1a34ed43db6d712be0604c116f12be3f87effc1ef8ec482146535d76129"; negativeControlsRefused = 66; }; { target = "zenoh_rmw_data_check"; closureDigest = "bbfd39a714294faa82fc98a7f208ef7b14434468f8571be406a151ae066a7d3c"; negativeControlsRefused = 208; }; { target = "zenoh_rmw_data_link_check"; closureDigest = "535492722e5d3ec747fa5b43b003550af4e6049cdcb6c8544fdd033d7fd8fc3c"; negativeControlsRefused = 143; }; { target = "zenoh_rmw_graph_check"; closureDigest = "fb23d4d6662ea67f1b753d0d986559758b0a41fe65b3601d243c87a8a6f34416"; negativeControlsRefused = 196; }; { target = "zenoh_rmw_graph_client_check"; closureDigest = "a4b6829cfb6e67c208135af24a34da939cd56668853e299c2db429212df11524"; negativeControlsRefused = 112; }; { target = "zenoh_rmw_graph_put_check"; closureDigest = "4f5d565379073e10beb734a6b7de51ddd41672e0a9f3a949fe1ab41573584848"; negativeControlsRefused = 68; }; { target = "zenoh_rmw_graph_token_check"; closureDigest = "806c0da24473bfc8a98fa6309d8fd160c2996bd941f792e2cc39c92f513e73ba"; negativeControlsRefused = 87; }; { target = "zenoh_rmw_link_check"; closureDigest = "8afcf3dd2e80e3206789b40d46a47ce8a7d5d48f386924cbaf1473885ab83cc0"; negativeControlsRefused = 236; }; { target = "zenoh_rmw_router_link_check"; closureDigest = "9f1130858714314219e0e0a24c82d55ba0081f8c4350aaead1344f6a99730d34"; negativeControlsRefused = 113; }; { target = "zenoh_rmw_token_check"; closureDigest = "68ecb60f95ce363260d4b604ee06a41cc8d80ecaf79108a3c345f6c7cc10b9d2"; negativeControlsRefused = 87; }; };
+  signer = "ci";
+  observedAt = "2026-12-07T09:26:57Z";
+};
+r
