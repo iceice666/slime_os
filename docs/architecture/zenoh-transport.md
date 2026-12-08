@@ -66,10 +66,12 @@ One wildcard form is taken when the session opts in: `Bounds.wildcards`, which i
 expression of exact chunks, `*` and `**`. `*` is one chunk, `**` is any number of chunks, none included,
 and a chunk that starts with `@` is verbatim, so neither wildcard takes it. The session sends a Put to a
 key that a peer subscription includes (`zenoh_profile0/keyexpr.rs`), and refuses a Put to any other key as
-`undeclared-key`. Every other wildcard form is still `wildcard-keyexpr`: `$*`, a `*` inside a chunk, a `**`
-followed by a wildcard chunk, a verbatim chunk beside a wildcard, a wildcard behind an alias, in the key of
-a peer's Put whole or fragmented, and in this side's own subscription. No component sets the option, and no
-composition boots it. Only `just zenoh_wildcard_check` runs it.
+`undeclared-key`. Every other wildcard form a peer sends is still `wildcard-keyexpr`: `$*`, a `*` inside a
+chunk, a `**` followed by a wildcard chunk, a verbatim chunk beside a wildcard, a wildcard behind an alias,
+and a wildcard in the key of a peer's Put, whole or fragmented. This side writes no wildcard. The encoder
+refuses a wildcard in this side's own subscription and in its Put as `EncodeError::WildcardKey`.
+`SessionError::class` names that error `encode`, and the wildcard exam labels it `wildcard-key`. No component
+sets the option, and no composition boots it. Only `just zenoh_wildcard_check` runs it.
 
 A `PUSH` carries the network QoS extension between its key expression and its `Put`, as eclipse-zenoh
 1.0.0 writes it. The value is a priority of 0 to 7 in bits 0 to 2, Block congestion control in bit 3
