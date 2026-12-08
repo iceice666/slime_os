@@ -2448,7 +2448,7 @@ impl<const K: usize, const S: usize, const B: usize, const E: usize, const R: us
         payload_len: usize,
         whole: bool,
     ) -> Result<(), SessionError> {
-        if !(self.client && whole) && !self.peer_subscribed(key) {
+        if !(self.peer_subscribed(key) || self.client && whole) {
             return Err(SessionError::UndeclaredKey);
         }
         encode::validate_put(key, attachment, payload_len, &self.params.bounds)?;
