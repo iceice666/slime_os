@@ -4040,20 +4040,35 @@ WILDCARD_TESTS = ("zenoh_wildcard::the_wildcard_exam",)
 assert len(WILDCARD_TESTS) == 1
 
 
-def run_wildcard() -> list[str]:
-    # The decoder and the session change, so the pinned corpus, the stock-peer exam, the links exam and the
-    # subscribers exam run and are judged here: opting in to wildcards may not move a pinned refusal.
-    # `run_subscribers` runs and judges the first two and returns the subscribers lines.
+def run_wildcard_once(rows: str) -> list[str]:
+    """One run of the exam's test on a file of rows the contract's decoder returned. The file is the test's only input."""
+    (ROOT / "build").mkdir(exist_ok=True)
+    scratch = _Path(tempfile.mkdtemp(prefix="zenoh-wildcard-", dir=ROOT / "build"))
     try:
-        zenoh_subscribers_exam.judge(run_subscribers())
-    except zenoh_subscribers_exam.SubscribersError as error:
-        fail(str(error))
-    stdout, output = cargo_tests((WILDCARD_FILTER,), {**_os.environ})
+        exam = scratch / "exam.txt"
+        exam.write_text(rows, encoding="utf-8")
+        stdout, output = cargo_tests((WILDCARD_FILTER,), {**_os.environ, "ZENOH_WILDCARD_EXAM": str(exam)})
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
     passed = tests_passed(output)
     missing = [name for name in WILDCARD_TESTS if name not in passed]
     if missing:
         fail(f"wildcard: the exam's tests did not run and pass ({len(missing)} of {len(WILDCARD_TESTS)}): {', '.join(missing[:4])}")
     return exam_lines(stdout)
+
+
+def run_wildcard() -> tuple[list[str], list[str]]:
+    # The decoder and the session change, so the pinned corpus, the stock-peer exam, the links exam and the
+    # subscribers exam run and are judged here: opting in to wildcards may not move a pinned refusal.
+    # `run_subscribers` runs and judges the first two and returns the subscribers lines.
+    try:
+        zenoh_subscribers_exam.judge(run_subscribers())
+        honest, probe = zenoh_wildcard_exam.handoff_pair()
+    except (zenoh_subscribers_exam.SubscribersError, zenoh_wildcard_exam.WildcardError) as error:
+        fail(str(error))
+    # The test runs twice. The second file replaces one row of every group, so a test that prints fixed lines
+    # prints the first run's lines again and the judge refuses it.
+    return run_wildcard_once(honest), run_wildcard_once(probe)
 
 
 def wildcard_main(controls_only: bool) -> int:
@@ -4073,7 +4088,7 @@ def wildcard_main(controls_only: bool) -> int:
         print(f"zenoh profile 0 wildcard judge: refused {refused_controls} corrupted records")
         return 0
     try:
-        cases, refusals = zenoh_wildcard_exam.judge(run_wildcard())
+        cases, refusals = zenoh_wildcard_exam.judge_pair(*run_wildcard())
     except zenoh_wildcard_exam.WildcardError as error:
         fail(str(error))
     print(f"[zenoh-profile0] slice=wildcard cases={cases} refusals={refusals} controls={refused_controls}")

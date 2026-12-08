@@ -25,10 +25,10 @@ item :: s.Item = (h.task "01a25436-f5c6-703d-9e34-bb68ab4efa65" "zenoh-wildcard-
     };
     requirements = {
       h.req "wildcard-put-routing"
-        "With the opt-in set, a peer subscription on an expression of exact chunks, * and ** receives a Put to exactly the keys the expression includes: the session sends the Put to such a key and refuses a Put to any other key as undeclared-key, and a Put that two subscriptions include is sent once."
+        "With the opt-in set, a peer subscription on an expression of exact chunks, * and ** receives a Put to exactly the keys the expression includes: the session sends the Put to such a key and refuses a Put to any other key as undeclared-key, and a Put that two subscriptions include is sent once, a Put larger than one batch is sent in fragments under a wildcard subscription, and the session holds one subscription for each the peer declared and none after the peer closes."
         { "zenoh_wildcard_check"; };
       h.req "wildcard-refusals"
-        "With the opt-in set, every other wildcard form is refused with its class: a $, a * or ** inside a chunk, a ** followed by a wildcard chunk, and a verbatim chunk beside a wildcard as wildcard-keyexpr, an expression with an empty chunk, a leading or trailing slash, a question mark or a hash as invalid-keyexpr, an expression over the key bound as over-bound, a wildcard behind an alias and in the key of a peer's Put, whole or fragmented, as wildcard-keyexpr, and this side's own wildcard subscription and a Put to a wildcard key as wildcard-key."
+        "With the opt-in set, every other wildcard form is refused with its class: a $, a * or ** inside a chunk, a ** followed by a wildcard chunk, and a verbatim chunk beside a wildcard as wildcard-keyexpr, an expression with an empty chunk, a leading or trailing slash, a question mark or a hash as invalid-keyexpr, an expression over the key bound as over-bound, a wildcard behind an alias and in the key of a peer's Put, whole or fragmented, as wildcard-keyexpr, and this side's own wildcard subscription and a Put to a wildcard key as wildcard-key, a third wildcard subscription over the peer limit as subscriber-limit, a Put after its subscription ended as undeclared-key, and an UndeclareSubscriber that names an expression or an id the peer does not hold as unknown-subscriber."
         { "zenoh_wildcard_check"; };
       h.req "wildcard-default-refused"
         "A session built with the default parameters refuses a * chunk, a ** chunk and a $* chunk in a subscription as wildcard-keyexpr, and the pinned refused vectors in vectors.txt, the stock-peer exam, the links exam and the subscribers exam keep their results."
@@ -36,7 +36,7 @@ item :: s.Item = (h.task "01a25436-f5c6-703d-9e34-bb68ab4efa65" "zenoh-wildcard-
     };
     acceptance = {
       h.observedWhere "zenoh_wildcard_check"
-        { h.count "casesObserved" 71; h.count "negativeControlsRefused" 248; };
+        { h.count "casesObserved" 71; h.count "negativeControlsRefused" 276; };
     };
     decisions = {
       h.decided "opt-in-parameter"
@@ -49,6 +49,11 @@ item :: s.Item = (h.task "01a25436-f5c6-703d-9e34-bb68ab4efa65" "zenoh-wildcard-
         "the Rust matcher and one Python matcher written from the same reading of the RFC could share a mistake; the second form shares no code with the first, and six flipped rules are each refused by the cross-check"
         h.agentDefault
         { "wildcard-put-routing"; };
+      h.decided "record-handoff"
+        "The slice writes the exam's expressions, keys and sizes as a record of contracts/zenoh-wildcard/v1, decodes it with the contract's decoder, gives the decoded rows to the Rust test in a file, and runs the test twice, the second time on a record with one row of every group replaced"
+        "a test that holds its own inputs can print the judge's expected lines as constants and build no session; the second run prints other lines only if the test read the file, and the judge requires the host reference's lines for the replaced rows"
+        (h.fromHuman "Hand off the pairs, then run twice" "contracts/zenoh-wildcard/v1/schema.zt")
+        { "wildcard-put-routing"; "wildcard-refusals"; "wildcard-default-refused"; };
       h.decided "peer-subscriptions-only"
         "The opt-in covers the peer's DeclareSubscriber and its UndeclareSubscriber, and nothing this side sends"
         "the Foxglove bridge case is a peer that subscribes to a set of keys; this side sends exact keys, and an own wildcard subscription needs a sample event that names which expression matched"
