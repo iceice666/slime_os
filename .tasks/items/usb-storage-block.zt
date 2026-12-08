@@ -31,6 +31,7 @@ item :: s.Item = (h.task "01a25570-bb61-7275-9b92-49ac17176b3f" "usb-storage-blo
       h.nonGoal "A partition table or a file system on the stick other than the data volume format the probe reads." h.agentDefault;
       h.nonGoal "The update of docs/architecture/io-substrate.md, docs/architecture/runtime-authority.md, docs/syscall-abi.md and docs/reference/just-targets.md. The devloop judge gives docs/ the process class, so a documentation PR after the implementation carries them." h.agentDefault;
       h.nonGoal "QEMU 11.0.1's capture keeps at most 256 bytes of a transfer's data. The exam compares the rest of each block with the disk through the probe's SHA-256 lines and the trace's disk reads." h.agentDefault;
+      h.nonGoal "An observation that the driver takes its ring's rights from the generation. Both boots share one manifest, so a driver that prints the authority line as a constant passes." (h.fromHuman "加 nonGoal (Recommended)" "Claude Code session 916649b9-7d28-47c8-886d-57fc8df7b75c, 2026-12-08, answering the review of PR 1420 that the clause from the generation has no independent record");
       h.nonGoal "The number of reads. The probe and the driver choose it, so the exam pins the case count from below and the control count exactly." h.agentDefault;
     };
     invariants = {
@@ -91,7 +92,7 @@ item :: s.Item = (h.task "01a25570-bb61-7275-9b92-49ac17176b3f" "usb-storage-blo
         "The keyboard, tablet and high-speed keyboard boots of the HID exam still pass with the changed driver."
         { "usb_hid_keyboard_check"; };
       h.req "builder-names-two-block-drivers"
-        "resource_reader_builder_check passes with 27 cases and 11 refused controls. The rule names the reader of each of the seven tables: three instance names and the executables virtio-blk-driver and xhci-driver."
+        "resource_reader_builder_check passes with 27 cases and 11 refused controls. For each manifest the builder returns the bytes that the judge writes from the schema and the rule. The rule names the reader of each of the seven tables: three instance names and the executables virtio-blk-driver and xhci-driver. The builder refuses a table above the row bound."
         { "resource_reader_builder_check"; };
       h.req "virtio-volume-unchanged"
         "data_volume_check passes: virtio-blk-driver reads its ring authority under the changed rule and serves the same probe."
