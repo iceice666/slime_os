@@ -14,7 +14,8 @@ then, no reader of the exam is independent of the draft.
 Three observations show the gap:
 
 - For `usb-mass-storage-read`, the implementation PR #1351 carried every
-  driver line of the draft commit `41bcbe28` unchanged. The exam was written
+  driver line of the draft unchanged. The draft commit stayed local and is
+  not in this repository. The exam was written
   against that draft and passed it. No second implementation tested whether
   the exam accepts other outputs that its requirements allow.
 - The planning PR #1345 reported two control audits. They ran on cached boot

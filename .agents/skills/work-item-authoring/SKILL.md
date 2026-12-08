@@ -243,7 +243,7 @@ The replay bundle is build/replay/<target>/.
 Read no transcript, summary or PR body, and no path outside this worktree.
 Do not call a session-transcript tool. Do not look up a session id that the item's provenance names.
 Run `git submodule update --init deps/zutai` once. Run each command under `nix develop -c`.
-Change no tracked file. Put knockout copies of the checker in a scratch directory.
+Change no tracked file. Put each knockout copy beside the checker in scripts/check/, untracked, because the checker finds ROOT and scripts/lib from its own path. Delete the copies after step 3.
 1. For each requirement, list each clause. Name the checker line that fails when the clause is false.
 2. Run `python3 <checker> --replay build/replay/<target>`. Report the counts it prints.
 3. Disable each assertion in turn in a knockout copy, then replay. Name the controls that are no longer refused.
