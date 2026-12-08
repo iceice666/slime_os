@@ -324,6 +324,9 @@ fn drain(
                             u64::from(outcome.status),
                         ),
                     );
+                    // The driver recovers no failed command, so it answers
+                    // this one and stops serving.
+                    stop(xhci, service, b"read failed");
                 }
             }
             _ => {
@@ -495,9 +498,14 @@ fn send_ready(capacity: u64) {
     }
 }
 
-/// The client died: settle what is outstanding, tell any survivor, and stop
-/// the controller before exiting, as every exit of this driver does.
+/// The client died: stop serving.
 fn peer_dead(xhci: &mut Controller, service: &mut Service) -> ! {
+    stop(xhci, service, b"block client died")
+}
+
+/// Mark the ring dead, settle what is outstanding, tell the client, and stop
+/// the controller before exiting, as every exit of this driver does.
+fn stop(xhci: &mut Controller, service: &mut Service, reason: &[u8]) -> ! {
     service.queue.mark_driver_dead();
     let queue = &mut service.queue;
     let _ = service
@@ -508,7 +516,7 @@ fn peer_dead(xhci: &mut Controller, service: &mut Service) -> ! {
     let _ = notification_signal(service.completion_ready);
     let _ = notification_signal(service.state_changed);
     xhci.halt();
-    fail(b"block client died")
+    fail(reason)
 }
 
 fn binding(name: &[u8]) -> u32 {
