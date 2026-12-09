@@ -1694,9 +1694,11 @@ FAULT_TRACE_EVENTS: tuple[str, ...] = (*BLOCK_TRACE_EVENTS, "usb_msd_send_status
 DRIVER_FAIL = re.compile(rf"^\[{DRIVER}\] fail: (?P<reason>.+)$", re.M)
 COMPONENT_EXIT = re.compile(r"^SLIME_GRAPH component exit task=(?P<task>\d+) status=(?P<status>-?\d+)$", re.M)
 FAULT_END = re.compile(rf"^SLIME_ROOT FATAL SLIME_GRAPH FAIL required instance {DRIVER} exit status=1$", re.M)
-# The fault boot ends on the root's fatal line, so only these markers refuse it.
-FAULT_FAILURES: tuple[str, ...] = (r"SLIME_GRAPH component fault", r"Caught cap fault", r"Caught vm fault", r"panicked at ")
+# The fault boot ends on the root's fatal line. These markers refuse it anywhere; before that line, the
+# root's own failure markers refuse it too.
+FAULT_FAILURES: tuple[str, ...] = (r"SLIME_GRAPH component fault", r"Caught cap fault", r"Caught vm fault", r"panicked at ", r"SLIME_IO FAIL")
 FAULT_TERMINAL = re.compile(r"^SLIME_ROOT FATAL|" + HEALTHY.pattern + "|" + "|".join(FAULT_FAILURES[1:]), re.M)
+ROOT_FAILURE = re.compile(r"SLIME_ROOT FATAL|SLIME_GRAPH FAIL")
 MSD_STATUS = re.compile(r"^status (?P<status>\d+), tag 0x(?P<tag>[0-9a-f]+), len (?P<length>\d+)$")
 
 
@@ -1718,6 +1720,7 @@ def judge_fault_boot(arm: Arm, boot: Boot, host: PcieHost, budget: BlockBudget, 
         tally.require(found is None, f"failure marker in serial transcript: {found.group(0) if found else ''!r}")
     end = single(FAULT_END, transcript, "the root's end of the graph")
     guest = transcript[: end.start()]
+    tally.require(not ROOT_FAILURE.search(guest), "the root reports a failure before the driver's exit ends the graph")
     tally.require(boot.disk == volume.disk, f"the {arm.name} disk is not the exam's image of the {volume.label} store")
 
     # ----------------------------------------------------------------- the driver's lines
@@ -1849,6 +1852,9 @@ def fault_boot_controls(arm: Arm, boot: Boot, host: PcieHost, budget: BlockBudge
     text("a capability fault", insert_before(transcript, FAULT_END, "Caught cap fault in send phase"))
     text("a virtual memory fault", insert_before(transcript, FAULT_END, "Caught vm fault at address 0x0"))
     text("a panic", insert_before(transcript, FAULT_END, "panicked at src/main.rs:1:1"))
+    text("an I/O failure", insert_before(transcript, FAULT_END, "SLIME_IO FAIL reclaim task=1"))
+    text("an earlier graph failure", insert_before(transcript, READY, "SLIME_GRAPH FAIL required instance init exit status=1"))
+    text("the graph is ended twice", insert_before(transcript, FAULT_END, f"SLIME_ROOT FATAL SLIME_GRAPH FAIL required instance {DRIVER} exit status=1"))
     text("the graph ends for the probe", edit(transcript, FAULT_END, lambda m: m.group(0).replace(DRIVER, PROBE)))
     text("the graph is not ended", drop_line(transcript, FAULT_END))
     judged("the disk is not the store's image", Boot(transcript, trace, b"", boot.disk + bytes(BLOCK_BYTES)))
@@ -1888,6 +1894,9 @@ def fault_boot_controls(arm: Arm, boot: Boot, host: PcieHost, budget: BlockBudge
     text("another announced capacity", edit(transcript, READY, lambda m: replace_group(m, "capacity", plus(m.group("capacity")))))
     text("another served device", edit(transcript, READY, lambda m: replace_group(m, "device", plus(m.group("device")))))
     text("another served ring", edit(transcript, READY, lambda m: replace_group(m, "ring", "1")))
+    text("a second ready line", insert_before(transcript, DRIVER_FAIL, single(READY, transcript, "control builder: ready").group(0)))
+    text("a second authority line", insert_before(transcript, READY, single(AUTHORITY, transcript, "control builder: authority").group(0)))
+    text("the driver is staged twice", insert_before(transcript, DRIVER_FAIL, staged.group(0)))
     text("no driver failure line", drop_line(transcript, DRIVER_FAIL))
     text("a second driver failure line", insert_before(transcript, driver_exit, f"[{DRIVER}] fail: read failed"))
     text("the driver fails before the ready line", move_line_before(transcript, DRIVER_FAIL, READY))
