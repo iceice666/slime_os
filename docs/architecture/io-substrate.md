@@ -351,17 +351,19 @@ A request the ring's authority does not grant gets a refusal line, and no
 command reaches the device. The root copies the authority table and enforces
 no block right.
 
-A READ(10) whose status wrapper reports a failed command status, or whose
-data stage is short, gets a device error. The driver then marks the ring dead,
+A served READ(10) fails in one of three ways:
+
+- its status wrapper reports a failed command status;
+- its data stage is short;
+- a bulk transfer ends with another completion, or the status wrapper is short
+  or names another signature, tag or residue.
+
+Each failure gets a device error. The driver then marks the ring dead,
 settles every outstanding request, and signals the client's completion and
 state notifications. Last, it halts the controller and fails. The death of the
-client takes the same path.
-
-A failed transfer during a served READ(10) takes neither path. A stalled data
-stage, a status wrapper with a wrong signature or tag, and a residue mismatch
-stop the driver with `[xhci-driver] fail:`, as in the mass storage stage. The
-driver then publishes no completion, marks no ring dead, and does not halt the
-controller. The driver recovers no failed command.
+client takes the same path. A failure in the storage stage, before the driver
+serves, stops the driver with `[xhci-driver] fail:`, as in the mass storage
+stage. The driver recovers no failed command.
 It serves one ring, one client and one logical unit, with one request on the
 device at a time, and it sends no WRITE or FLUSH.
 
@@ -375,6 +377,16 @@ READ(10) the driver serves to appear once in QEMU's trace, the device's capture
 and the disk image, and the three records to agree. Both boots share one
 manifest, so the exam does not observe that the driver takes its rights from
 the generation.
+
+`just usb_storage_fault_check` boots the same image once, at high speed, with
+the fixture volume. QEMU's `blkdebug` driver fails every read of block 2.
+QEMU's usb-storage then answers that READ(10) with a failed status wrapper
+whose residue is the whole length. The judge requires the device's last
+command to be that READ(10), one controller stop after its status wrapper, and
+the driver's exit with status 1 to end the graph. The root ends the graph
+before the probe prints, so the exam observes neither the client's device
+error nor the dead ring. QEMU stalls no endpoint for an honest driver, so the
+exam observes no stalled data stage.
 
 ### Data volumes
 
