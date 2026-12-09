@@ -1,0 +1,11 @@
+o ::= import "./schema.zt";
+r :: o.Witness = {
+  schema = o.schemaVersion;
+  item = "01a25570-bb61-7275-9b92-49ac17176b3f";
+  itemDigest = "db4394bd2a568a57b3152cc6b36953bf60af173b757766e485d256f4ad1591bc";
+  mainSha = "8f3b9c33713d96b59954e908ef2520986b657a39";
+  targets = { { target = "data_volume_check"; closureDigest = "f21d77eed2d05a6491cdd59d6e367ff06aaf9c2ee7d7a868b0f6d08d9c9ca310"; negativeControlsRefused = -1; }; { target = "resource_reader_builder_check"; closureDigest = "c68cc529064447185600077267973880cb50dbad7f411fbcd749f3509255ecb1"; negativeControlsRefused = 11; }; { target = "usb_hid_keyboard_check"; closureDigest = "c1ac0b61b522bd17b37b91b255a94ffc2a70384e7996ebb8a9cc7f5ad0fb8f68"; negativeControlsRefused = 336; }; { target = "usb_mass_storage_check"; closureDigest = "dfcb1b501d0c003e4a477059062967a7bbca8acd66b0ea3f9d756b90a92ff307"; negativeControlsRefused = 302; }; { target = "usb_storage_block_check"; closureDigest = "a76a21b7efb7294e3a2850eaf5016d8cc9b4b9d51ad25111991fb3c5dbf6476e"; negativeControlsRefused = 347; }; };
+  signer = "ci";
+  observedAt = "2026-12-09T01:20:15Z";
+};
+r
