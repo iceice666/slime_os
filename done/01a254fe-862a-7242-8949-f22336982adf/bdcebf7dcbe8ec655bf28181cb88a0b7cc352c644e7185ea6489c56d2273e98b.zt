@@ -1,0 +1,11 @@
+o ::= import "./schema.zt";
+r :: o.Witness = {
+  schema = o.schemaVersion;
+  item = "01a254fe-862a-7242-8949-f22336982adf";
+  itemDigest = "bdcebf7dcbe8ec655bf28181cb88a0b7cc352c644e7185ea6489c56d2273e98b";
+  mainSha = "e2c9e9d8411538a8d6e37018d93852d931a2f766";
+  targets = { { target = "zenoh_router_boot_check"; closureDigest = "c90b6488838377d0713fb8aa40cdf6c4a5111b6dfec444defa518a1819d43907"; negativeControlsRefused = 67; }; };
+  signer = "ci";
+  observedAt = "2026-12-16T07:08:48Z";
+};
+r
