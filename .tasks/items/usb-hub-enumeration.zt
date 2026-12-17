@@ -38,16 +38,19 @@ item :: s.Item = (h.task "01a28347-959e-710f-8e25-e66b1f6fee9d" "usb-hub-enumera
     };
     requirements = {
       h.req "only-the-driver-holds-hardware"
-        "The derived sel4-usb-hub manifest runs init and xhci-driver. All four hardware grants and the one I/O budget belong to the driver. The budget declares function 00:03.0, 1b36:000d, one 16 KiB BAR, one interrupt, more than four DMA pages and at least two DMA mappings."
+        "The derived sel4-usb-hub manifest runs init and xhci-driver and no other instance. All four hardware grants and the one I/O budget belong to the driver. The budget declares function 00:03.0, 1b36:000d, and one 16 KiB BAR in one mapping. It also declares one interrupt, more than four DMA pages and at least two DMA mappings."
+        { "usb_hub_enumeration_check"; };
+      h.req "root-binds-the-function"
+        "Before the driver runs, the root binds function 00:03.0 with memory decoding and bus mastering, BAR 0 at the window base, and the device tree's IRQ. The driver runs at epoch 1."
         { "usb_hub_enumeration_check"; };
       h.req "every-device-is-addressed"
         "In each of two boots, QEMU's trace records one Enable Slot and one Address Device per attached device, at that device's port path, and no other. The wide boot attaches 8 hubs and 50 other devices in three hub tiers."
         { "usb_hub_enumeration_check"; };
       h.req "depth-first-order"
-        "The driver resets each connected root port in port order. Behind a hub it takes the ports in port order, and it finishes the devices behind one port before it reads the next port."
+        "The driver resets each connected root port, in port order, just before it enables the slot of that port's device. Behind a hub it takes the ports in port order. It finishes the devices behind one port before it reads the next port."
         { "usb_hub_enumeration_check"; };
       h.req "reports-each-device"
-        "For each device, in addressing order, the driver reports its slot, root port, route string, full speed, address, hub slot and hub port. Each equals QEMU's trace, the device's capture or the topology."
+        "For each device, in addressing order, the driver reports its slot, root port, route string, full speed, address, hub slot and hub port. Each equals QEMU's trace, the device's capture or the topology. The driver prints no line that this item does not name."
         { "usb_hub_enumeration_check"; };
       h.req "descriptors-match"
         "For each device, the driver reports its 18-byte device descriptor, then its configuration. Each equals the device's capture and the pinned QEMU model."
@@ -56,10 +59,10 @@ item :: s.Item = (h.task "01a28347-959e-710f-8e25-e66b1f6fee9d" "usb-hub-enumera
         "A device that is not a hub sees three requests: its device descriptor, its configuration header and its configuration. The controller runs no Configure Endpoint for its slot."
         { "usb_hub_enumeration_check"; };
       h.req "hubs-are-configured"
-        "Each hub sees a hub descriptor read, SET_CONFIGURATION(1) and PORT_POWER on ports 1 to 8, then one status read per port. The controller runs one Configure Endpoint for the hub's slot before it addresses a device behind it."
+        "Each hub sees, in this order, a read of the first 7 bytes of its hub descriptor, SET_CONFIGURATION(1), and PORT_POWER on ports 1 to 8 in port order. Then it sees one status read per port. The controller runs Configure Endpoint for the hub's slot next after the hub's endpoint 0, before any other port reset or slot command."
         { "usb_hub_enumeration_check"; };
       h.req "connected-ports-are-reset"
-        "On each hub port that holds a device, and on no other, the driver sets PORT_RESET, reads the enabled status, and clears C_PORT_RESET and C_PORT_CONNECTION before that device sees a request."
+        "On each hub port that holds a device, and on no other, the driver sets PORT_RESET, reads the enabled status, then clears C_PORT_RESET and then C_PORT_CONNECTION. It does so before that device sees a request."
         { "usb_hub_enumeration_check"; };
       h.req "tree-is-counted"
         "After the last device, the driver reports the number of devices and hubs it addressed. Both equal the boot's topology."
@@ -70,8 +73,11 @@ item :: s.Item = (h.task "01a28347-959e-710f-8e25-e66b1f6fee9d" "usb-hub-enumera
       h.req "halts-and-is-reclaimed"
         "QEMU's trace records one stop and no failed transfer, and its transfer count equals the captures. The driver reports the controller halted, then its completion. The root's reclaim shows the driver held its BAR, its interrupt, more than four DMA pages and two DMA mappings, and leaves no charge. No component faults."
         { "usb_hub_enumeration_check"; };
+      h.req "registers-after-halt"
+        "After the guest finishes, QEMU's registers show qemu-xhci at the declared slot with memory decoding, bus mastering and interrupt pin INTA, and the pinned register layout. They show the controller halted with interrupts enabled, no host or controller error, a set DCBAAP, and the driver's slot count in CONFIG. Each used root port is enabled at full speed in U0, and each empty port is clear. The interrupter is enabled with none pending, has one event ring segment, and holds a dequeue pointer the driver advanced."
+        { "usb_hub_enumeration_check"; };
       h.req "controls-are-refused"
-        "usb_hub_enumeration_check refuses 224 inputs: 10 corrupted manifests and, in each of the two boots, 107 corrupted serial transcripts, traces, device captures and judge models. It judges 2588 cases."
+        "usb_hub_enumeration_check refuses 262 inputs: 14 corrupted manifests and, in each of the two boots, 124 corrupted serial transcripts, traces, device captures and judge models. It judges 2545 cases."
         { "usb_hub_enumeration_check"; };
       h.req "descriptor-exam-unchanged"
         "usb_hid_keyboard_check passes with 331 cases and 336 refused controls on the sel4-usb-xhci composition."
@@ -85,8 +91,8 @@ item :: s.Item = (h.task "01a28347-959e-710f-8e25-e66b1f6fee9d" "usb-hub-enumera
     };
     acceptance = {
       h.observedWhere "usb_hub_enumeration_check" {
-        h.count "casesObserved" 2588;
-        h.count "negativeControlsRefused" 224;
+        h.count "casesObserved" 2545;
+        h.count "negativeControlsRefused" 262;
       };
       h.observedWhere "usb_hid_keyboard_check" {
         h.count "casesObserved" 331;

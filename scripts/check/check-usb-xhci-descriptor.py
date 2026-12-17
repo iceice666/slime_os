@@ -1413,6 +1413,11 @@ def judge_hub_manifest(manifest: dict) -> tuple[int, Budget]:
     """The descriptor stage's hardware rule, and a budget for the slot region: two mappings."""
     tally = Tally()
     cases, budget = judge_manifest(manifest)
+    instances = sorted((instance.get("name"), instance.get("executable")) for instance in manifest.get("instances", []))
+    tally.require(instances == [("init", "init"), (DRIVER, DRIVER)], f"the composition runs {instances}, expected init and {DRIVER} alone")
+    entries = manifest.get("ioResourceBudget", [])
+    tally.require(len(entries) == 1, f"the composition declares {len(entries)} I/O budgets, expected the driver's alone")
+    tally.require(entries[0].get("mmioMappings") == 1, f"the budget declares {entries[0].get('mmioMappings')} MMIO mappings, expected one BAR")
     tally.require(budget.dma_pages > FIXED_DMA_PAGES, f"the budget declares {budget.dma_pages} DMA pages, no more than the fixed {FIXED_DMA_PAGES}")
     tally.require(budget.dma_mappings >= 2, f"the budget declares {budget.dma_mappings} DMA mappings, fewer than the fixed pages and the slot region")
     return cases + tally.cases, budget
@@ -1429,7 +1434,8 @@ def judge_hub_boot(topology: Topology, boot: HubBoot, host: PcieHost, budget: Bu
     tally.require(bind.group("command") == f"{PCI_COMMAND_MEMORY_MASTER:04x}", f"the root wrote command {bind.group('command')}")
     tally.require(int(bind.group("size"), 16) == BAR_BYTES, f"BAR 0 size {bind.group('size')}")
     tally.require(int(bind.group("address"), 16) == host.mem32_base, "BAR 0 is not at the window base")
-    running = single(RUNNING, guest, "controller running", bind.end())
+    running = single(RUNNING, guest, "controller running")
+    tally.require(running.start() > bind.end(), "the controller runs before the root binds the function")
     tally.require(int(running.group("epoch")) == 1, f"the driver runs at epoch {running.group('epoch')}")
     foreign = [line.group(0) for line in DRIVER_LINE.finditer(guest) if not any(pattern.fullmatch(line.group(0)) for pattern in TREE_LINES)]
     tally.require(not foreign, f"the driver printed lines outside the tree report: {foreign[:3]}")
@@ -1437,9 +1443,14 @@ def judge_hub_boot(topology: Topology, boot: HubBoot, host: PcieHost, budget: Bu
     # The driver's report: one block per device, in the topology's order.
     devices = list(TREE_DEVICE.finditer(guest))
     tally.require(len(devices) == len(topology.nodes), f"the driver reports {len(devices)} devices, the {topology.name} boot attaches {len(topology.nodes)}")
-    tree_line = single(TREE, guest, "tree report", running.end())
-    halted = single(HALTED, guest, "controller halted", tree_line.end())
+    tree_line = single(TREE, guest, "tree report")
+    halted = single(HALTED, guest, "controller halted")
+    complete = single(COMPLETE, guest, "driver completion")
     tally.require(devices[0].start() > running.end() and devices[-1].end() < tree_line.start(), "a device is reported outside the run")
+    tally.require(tree_line.end() < halted.start() < complete.start(), "the tree, halt and completion lines are out of order")
+    for pattern, count, label in ((TREE_DESCRIPTOR, len(topology.nodes), "descriptor"), (TREE_CONFIGURATION, len(topology.nodes), "configuration"), (TREE_HUB, len(topology.hubs), "hub")):
+        found = list(pattern.finditer(guest))
+        tally.require(len(found) == count, f"the driver prints {len(found)} {label} lines, the {topology.name} boot needs {count}")
     slots: dict[str, int] = {}
     addresses: dict[str, int] = {}
     for index, (line, node) in enumerate(zip(devices, topology.nodes, strict=True)):
@@ -1468,15 +1479,12 @@ def judge_hub_boot(topology: Topology, boot: HubBoot, host: PcieHost, budget: Bu
         if node.hub:
             tally.require(len(hubs) == 1 and (int(hubs[0].group("slot")), int(hubs[0].group("ports"))) == (slot, HUB_PORTS), f"{node.path}: hub lines {[match.group(0) for match in hubs]}")
             tally.require(configured[0].end() < hubs[0].start(), f"{node.path}: the hub line precedes the configuration")
-        else:
-            tally.require(not hubs, f"{node.path}: the driver reports a hub on a {node.model.name}")
     tally.require(
         (int(tree_line.group("devices")), int(tree_line.group("hubs"))) == (len(topology.nodes), len(topology.hubs)),
         f"the tree line names {tree_line.group('devices')} devices and {tree_line.group('hubs')} hubs",
     )
     interrupts = int(halted.group("interrupts"))
     tally.require(interrupts >= 1, "the driver received no interrupt")
-    complete = single(COMPLETE, guest, "driver completion", halted.end())
     tally.require(not FAULT.search(guest), "a component faulted")
     reclaim = single(RECLAIM, guest, "driver reclaim")
     tally.require(complete.end() <= reclaim.start(), "the reclaim precedes the driver's completion")
@@ -1745,6 +1753,10 @@ def hub_manifest_controls(manifest: dict) -> int:
     cases: tuple[tuple[str, dict], ...] = (
         ("budget declares the fixed DMA pages alone", mutated(lambda c: declared(c).update(dmaPages=FIXED_DMA_PAGES))),
         ("budget declares one DMA mapping", mutated(lambda c: declared(c).update(dmaMappings=1))),
+        ("the composition runs no init", mutated(lambda c: c["instances"].remove(next(i for i in c["instances"] if i.get("name") == "init")))),
+        ("the composition runs a third instance", mutated(lambda c: c["instances"].append({**next(i for i in c["instances"] if i.get("name") == "init"), "name": "init-b"}))),
+        ("init holds a DMA budget", mutated(lambda c: c["ioResourceBudget"].append({"holder": "init", "dmaPages": 8, "dmaMappings": 1}))),
+        ("the budget maps two MMIO regions", mutated(lambda c: declared(c).update(mmioMappings=2))),
     )
     refused = run_controls(tuple((label, lambda value=value: judge_hub_manifest(value)) for label, value in cases))
     return refused + manifest_controls(manifest)
@@ -1891,6 +1903,20 @@ def hub_boot_controls(topology: Topology, boot: HubBoot, host: PcieHost, budget:
         ("exit reclaim left DMA pages", text(edit(transcript, RECLAIM, lambda m: set_field(m.group(0), "post_dma_pages", 1)))),
         ("exit reclaim left the interrupt", text(edit(transcript, RECLAIM, lambda m: set_field(m.group(0), "post_irq_sources", 1)))),
         ("exit reclaim missing", text(edit(transcript, RECLAIM, lambda _m: ""))),
+        ("driver held no BAR", text(edit(transcript, RECLAIM, lambda m: set_field(m.group(0), "pre_mmio_bytes", 0)))),
+        ("exit reclaim left the BAR bytes", text(edit(transcript, RECLAIM, lambda m: set_field(m.group(0), "post_mmio_bytes", BAR_BYTES)))),
+        ("exit reclaim left the BAR mapping", text(edit(transcript, RECLAIM, lambda m: set_field(m.group(0), "post_mmio_mappings", 1)))),
+        ("exit reclaim left a DMA mapping", text(edit(transcript, RECLAIM, lambda m: set_field(m.group(0), "post_dma_mappings", 1)))),
+        ("exit reclaim left a request", text(edit(transcript, RECLAIM, lambda m: set_field(m.group(0), "post_requests", 1)))),
+        ("driver completion missing", text(edit(transcript, COMPLETE, lambda _m: ""))),
+        ("controller running line missing", text(edit(transcript, RUNNING, lambda _m: ""))),
+        ("root binding missing", text(edit(transcript, BIND, lambda _m: ""))),
+        ("completion between the tree and the halt", text(insert_before(transcript, HALTED, f"[{DRIVER}] xhci descriptor plane complete"))),
+        ("a second tree line before the run", text(insert_before(transcript, RUNNING, f"[{DRIVER}] tree devices=1 hubs=0"))),
+        ("a halt line right after the run starts", text(insert_before(transcript, TREE_DEVICE, f"[{DRIVER}] controller halted interrupts=0"))),
+        ("a hub line after the tree line", text(insert_before(transcript, HALTED, f"[{DRIVER}] hub slot=99 ports=8"))),
+        ("a descriptor line before the first device", text(insert_before(transcript, TREE_DEVICE, f"[{DRIVER}] descriptor slot=99 bytes={bytes(18).hex()}"))),
+        ("a configuration line after the tree line", text(insert_before(transcript, HALTED, f"[{DRIVER}] configuration slot=99 bytes=00"))),
         ("QEMU holds another function at the slot", word("declared id", 0, lambda _value: 0x00051B36)),
         ("function decodes memory only", word("declared command", 0, lambda value: value & ~0x4)),
         ("declared function interrupts on INTB", word("declared interrupt", 0, lambda value: (value & ~0xFF00) | 0x0200)),
@@ -1926,6 +1952,9 @@ def hub_boot_controls(topology: Topology, boot: HubBoot, host: PcieHost, budget:
         ("a transfer failed", traced(r"^(usb_xhci_xfer_success .*)$", r"\1\nusb_xhci_xfer_error 0x1: ret -3")),
         ("a transfer the devices never saw", traced(r"^(usb_xhci_stop)", r"usb_xhci_xfer_success 0x1: len 0\n\1")),
         ("one more endpoint enabled after the last device", traced(r"^(usb_xhci_stop)", rf"usb_xhci_ep_enable slotid {leaf_slot}, epid {CONTROL_EPID}\n\1")),
+        ("completion before the halt", text(move_line_before(transcript, COMPLETE, HALTED))),
+        ("controller running before the binding", text(move_line_before(transcript, RUNNING, BIND))),
+        ("controller stopped twice", traced(r"^(usb_xhci_stop.*)$", r"\1\n\1")),
         ("doorbell after the stop", traced(r"^(usb_xhci_stop.*)$", rf"\1\nusb_xhci_ep_kick slotid {leaf_slot}, epid {CONTROL_EPID}, streamid 0")),
         ("transfer after the stop", HubBoot(transcript, move_event(trace, "usb_xhci_xfer_success", "usb_xhci_stop", after=True), captures)),
         ("trace holds a foreign line", traced(r"^(usb_xhci_run.*)$", r"\1\nusb_xhci_port_link port 6, pls 0")),
