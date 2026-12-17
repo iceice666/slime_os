@@ -1,0 +1,14 @@
+o ::= import "./schema.zt";
+r :: o.Record = {
+  schema = o.schemaVersion;
+  target = "rpi5_system_timer_image_check";
+  closureDigest = "b0c71414b160916465f211e39c8d2f77f76a06c163f6d49ebac68d5e7a6d73fd";
+  passed = true;
+  exitCode = 0;
+  counts = { { key = "el0ProgramsAudited"; value = 12; }; { key = "el0TimerAccesses"; value = 0; }; { key = "el0TimerAccessesWithoutSwitch"; value = 72; }; { key = "el0TimerSyntheticControls"; value = 63; }; };
+  flags = {;};
+  observedAt = "2026-12-17T13:53:14Z";
+  runner = "ci";
+  toolchain = { { name = "rustc"; version = "nightly-2026-05-26"; }; { name = "zutai"; version = "b667e3c5018e69a3f8e39948a73a6c57c514de6e"; }; };
+};
+r
