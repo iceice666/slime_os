@@ -59,7 +59,7 @@ item :: s.Item = (h.task "01a28347-959e-710f-8e25-e66b1f6fee9d" "usb-hub-enumera
         "A device that is not a hub sees three requests: its device descriptor, its configuration header and its configuration. The controller runs no Configure Endpoint for its slot."
         { "usb_hub_enumeration_check"; };
       h.req "hubs-are-configured"
-        "Each hub sees, in this order, a read of the first 7 bytes of its hub descriptor, SET_CONFIGURATION(1), and PORT_POWER on ports 1 to 8 in port order. Then it sees one status read per port. The controller runs Configure Endpoint for the hub's slot next after the hub's endpoint 0, before any other port reset or slot command."
+        "Each hub sees, in this order, a read of the first 7 bytes of its hub descriptor, SET_CONFIGURATION(1), and PORT_POWER on ports 1 to 8 in port order. Then it sees one status read per port. The controller runs Configure Endpoint for the hub's slot next after the hub's endpoint 0, before any other port reset or slot command. After the hub's configuration, the driver reports the hub's slot and its 8 ports."
         { "usb_hub_enumeration_check"; };
       h.req "connected-ports-are-reset"
         "On each hub port that holds a device, and on no other, the driver sets PORT_RESET, reads the enabled status, then clears C_PORT_RESET and then C_PORT_CONNECTION. It does so before that device sees a request."
