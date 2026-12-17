@@ -56,7 +56,7 @@ item :: s.Item = (h.task "01a28347-959e-710f-8e25-e66b1f6fee9d" "usb-hub-enumera
         "For each device, the driver reports its 18-byte device descriptor, then its configuration. Each equals the device's capture and the pinned QEMU model."
         { "usb_hub_enumeration_check"; };
       h.req "other-devices-configure-nothing"
-        "A device that is not a hub sees three requests: its device descriptor, its configuration header and its configuration. The controller runs no Configure Endpoint for its slot."
+        "Each device first sees three requests: its device descriptor, its configuration header and its configuration. A hub sees its hub requests after them. A device that is not a hub sees no other request, and the controller runs no Configure Endpoint for its slot."
         { "usb_hub_enumeration_check"; };
       h.req "hubs-are-configured"
         "Each hub sees, in this order, a read of the first 7 bytes of its hub descriptor, SET_CONFIGURATION(1), and PORT_POWER on ports 1 to 8 in port order. Then it sees one status read per port. The controller runs Configure Endpoint for the hub's slot next after the hub's endpoint 0, before any other port reset or slot command. After the hub's configuration, the driver reports the hub's slot and its 8 ports."
@@ -121,7 +121,7 @@ item :: s.Item = (h.task "01a28347-959e-710f-8e25-e66b1f6fee9d" "usb-hub-enumera
         (h.fromHuman "只讀 descriptor (Recommended)" "Claude Code session 3b1394e6-2191-4c4e-bb0f-d7e5bd8a2e13, 2026-12-17, choosing to read each device's descriptors over also running the keyboard and storage paths behind a hub")
         { "other-devices-configure-nothing"; "hubs-are-configured"; };
       h.decided "new-composition"
-        "A new composition, sel4-usb-hub, runs init and the driver with 24 DMA pages and two DMA mappings. sel4-usb-xhci and sel4-usb-storage stay unchanged."
+        "A new composition, sel4-usb-hub, runs init and the driver with a DMA budget for the slot region. sel4-usb-xhci and sel4-usb-storage stay unchanged."
         "the descriptor, keyboard, mass storage and block exams keep their composition, so their counts do not move"
         (h.fromHuman "新的 sel4-usb-hub (Recommended)" "Claude Code session 3b1394e6-2191-4c4e-bb0f-d7e5bd8a2e13, 2026-12-17, choosing a new composition over a larger DMA budget for sel4-usb-xhci")
         { "only-the-driver-holds-hardware"; "descriptor-exam-unchanged"; "mass-storage-exam-unchanged"; "block-exam-unchanged"; };
