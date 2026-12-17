@@ -1,0 +1,11 @@
+o ::= import "./schema.zt";
+r :: o.Witness = {
+  schema = o.schemaVersion;
+  item = "01a2830f-6ced-7378-b1d5-222ec10b4379";
+  itemDigest = "4a0606860b308b26e70985a346a10912e056cdda582ea09e4a4785d7d4823308";
+  mainSha = "2b03faf082f92d7145431e00ac39bd2d9b543943";
+  targets = { { target = "zenoh_links_check"; closureDigest = "b9a851714eab3ef6b87261b53a1a46b3bd545ff6a3292802b75d7f6241832665"; negativeControlsRefused = 669; }; { target = "zenoh_rmw_caller_check"; closureDigest = "9c22e879c0ec014f9b99ec42833b8a507d8899b25a4cc86f4c3cfc201c61cbbe"; negativeControlsRefused = 99; }; { target = "zenoh_rmw_client_check"; closureDigest = "48f5e3ffbc36f8c4fa95d3608ff9e84ce79e71e82fabea3f8917ca0aebdf2d92"; negativeControlsRefused = 52; }; { target = "zenoh_rmw_client_put_check"; closureDigest = "07c68a513d5c5e023764d55a6769fd1293c854d3f2b1f7ff6b3ab6a247cb6b40"; negativeControlsRefused = 66; }; { target = "zenoh_rmw_entity_check"; closureDigest = "8e643111864d325ca5bc7dede49d55f5b9762fd4105f609d60d708e2ece2b62e"; negativeControlsRefused = 99; }; { target = "zenoh_rmw_graph_client_check"; closureDigest = "e9b969e0e37b4b82687ce4c39ca751971a73c14861e5778b07403eb92ae41ef7"; negativeControlsRefused = 112; }; { target = "zenoh_rmw_nodes_check"; closureDigest = "ef84706711f50a78ccc680245792cb9b6ea693a746d2078de51e9e4561bf9b33"; negativeControlsRefused = 92; }; { target = "zenoh_rmw_service_check"; closureDigest = "eea0b22e95b3fdd6a023d1bf616c042b55e6807c999e9365758e7e7ba07a471d"; negativeControlsRefused = 96; }; { target = "zenoh_rmw_service_link_check"; closureDigest = "038ab62062be65b12075bda162361b29766fb6a50abee1cd1b84084f9fa5b098"; negativeControlsRefused = 128; }; { target = "zenoh_rmw_token_check"; closureDigest = "cf1df760c48aba0555dbd3e86ee5377072c887ef392cbf20321e10f8468acb85"; negativeControlsRefused = 87; }; { target = "zenoh_rmw_topics_check"; closureDigest = "b170366b8b1a71e6524352b1a479dbaa1b87913d9678cf17f907722b2c11695f"; negativeControlsRefused = 85; }; };
+  signer = "ci";
+  observedAt = "2026-12-17T18:35:20Z";
+};
+r
