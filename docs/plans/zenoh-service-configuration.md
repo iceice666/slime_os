@@ -5,8 +5,12 @@ moves them. It describes no current behavior beyond the inventory. The work item
 
 ## Conclusion
 
-A sample of the service is at most 12 bytes, and four places must change before that stops being true. The link already
-supports larger samples. The core and the holder transfer do not.
+A sample of the service is at most 12 bytes, and five layers fix that size. A 13-byte sample needs a change in the core, the
+service, the link configuration and the limits record. The holder wire stops at 4080 bytes, so it needs a change only
+above that.
+
+The link library supports larger samples: a link in heap mode reassembles fragments. The service does not use it, because
+`SERVICE` declares a fixed link of 12 bytes. The core cannot take a larger sample or a heap-mode link at all.
 
 | Layer | What fixes the size | Where |
 |---|---|---|
@@ -27,7 +31,7 @@ a value that stays in the component, and the reason is in the last column.
 | `HOLDERS` | 4 | `main.rs` | build ceiling, generation declares at most | Sizes `Core`, `Server`, rosters and name tables. |
 | `ROWS` | 6 | `main.rs` | build ceiling, generation declares at most | Also sizes `TABLE_BYTES` and `PAGE_ROWS`. |
 | `SLOTS` | 4 | `main.rs` | build ceiling, generation declares at most | Equal to the record now, because the core fixes it. |
-| `PAYLOAD` | 12 | `main.rs` | link, then generation | Repeated in `SERVICE.payload_bytes`, in `CEILINGS.sample_bytes` and in `holders.rs`. |
+| `PAYLOAD` | 12 | `main.rs` | link, then generation | A second literal 12 is `SERVICE.payload_bytes`. `CEILINGS.sample_bytes`, `Core`, `OverLink`, the `Link` type and `holders.rs` use the constant. |
 | `STACK_BYTES` | 32768 | `main.rs` | link | Repeated in `SERVICE.stack_bytes`. |
 | `CEILINGS.local_subscriptions` | 3 | `main.rs` | link | Repeated in `SERVICE.local_subscriptions`. |
 | `Link` type arguments | 514, 2, 5, 129, 12, 8, 4 | `main.rs` | build | Repeat `SERVICE` by hand. `with_params` refuses a mismatch at start. |
@@ -69,10 +73,10 @@ transfer. A work item is named here only after it exists.
 | A3 | `honored_by` accepts a `ring_slots` and `sample_bytes` at or below the ceiling. | A1 |
 | A4 | The service builds its parameters from the declared limits and takes the reassembly heap from a root-granted region. | A2, A3 |
 | A5 | The values marked `generation` in the inventory move into the record or the grants table. | A4 |
-| B1 | Holders take and publish a sample of up to 8176 bytes in chunks over the 4096-byte page. | A4, for the server half |
+| B1 | Holders take and publish a sample of up to 8176 bytes in chunks over the 4096-byte page. | none for the contract and the adapter; A1 for the server half |
 
 Lane B starts with the client contract and the adapter at once. Its server half waits for A1, because
-`zenoh_service_server.rs` is written over `Core<P>`.
+`zenoh_service_server.rs` is written over `Core<P>`. A booted exchange of a sample above 12 bytes also needs A4.
 
 ## Known limits of this plan
 
