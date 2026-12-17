@@ -1925,6 +1925,8 @@ def hub_boot_controls(topology: Topology, boot: HubBoot, host: PcieHost, budget:
         ("doorbell for an unknown slot", traced(r"^(usb_xhci_ep_kick slotid )\d+", rf"\g<1>{len(nodes) + 7}")),
         ("a transfer failed", traced(r"^(usb_xhci_xfer_success .*)$", r"\1\nusb_xhci_xfer_error 0x1: ret -3")),
         ("a transfer the devices never saw", traced(r"^(usb_xhci_stop)", r"usb_xhci_xfer_success 0x1: len 0\n\1")),
+        ("one more endpoint enabled after the last device", traced(r"^(usb_xhci_stop)", rf"usb_xhci_ep_enable slotid {leaf_slot}, epid {CONTROL_EPID}\n\1")),
+        ("doorbell after the stop", traced(r"^(usb_xhci_stop.*)$", rf"\1\nusb_xhci_ep_kick slotid {leaf_slot}, epid {CONTROL_EPID}, streamid 0")),
         ("transfer after the stop", HubBoot(transcript, move_event(trace, "usb_xhci_xfer_success", "usb_xhci_stop", after=True), captures)),
         ("trace holds a foreign line", traced(r"^(usb_xhci_run.*)$", r"\1\nusb_xhci_port_link port 6, pls 0")),
         ("line never raised", traced(rf"^gic_set_irq irq {route} level 1 .*\n", "", 0)),

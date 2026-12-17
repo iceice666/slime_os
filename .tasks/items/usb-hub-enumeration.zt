@@ -71,7 +71,7 @@ item :: s.Item = (h.task "01a28347-959e-710f-8e25-e66b1f6fee9d" "usb-hub-enumera
         "QEMU's trace records one stop and no failed transfer, and its transfer count equals the captures. The driver reports the controller halted, then its completion. The root's reclaim shows the driver held its BAR, its interrupt, more than four DMA pages and two DMA mappings, and leaves no charge. No component faults."
         { "usb_hub_enumeration_check"; };
       h.req "controls-are-refused"
-        "usb_hub_enumeration_check refuses 220 inputs: 10 corrupted manifests and, in each of the two boots, 105 corrupted serial transcripts, traces, device captures and judge models. It judges 2588 cases."
+        "usb_hub_enumeration_check refuses 224 inputs: 10 corrupted manifests and, in each of the two boots, 107 corrupted serial transcripts, traces, device captures and judge models. It judges 2588 cases."
         { "usb_hub_enumeration_check"; };
       h.req "descriptor-exam-unchanged"
         "usb_hid_keyboard_check passes with 331 cases and 336 refused controls on the sel4-usb-xhci composition."
@@ -86,7 +86,7 @@ item :: s.Item = (h.task "01a28347-959e-710f-8e25-e66b1f6fee9d" "usb-hub-enumera
     acceptance = {
       h.observedWhere "usb_hub_enumeration_check" {
         h.count "casesObserved" 2588;
-        h.count "negativeControlsRefused" 220;
+        h.count "negativeControlsRefused" 224;
       };
       h.observedWhere "usb_hid_keyboard_check" {
         h.count "casesObserved" 331;
