@@ -29,7 +29,7 @@ item :: s.Item = (h.task "01a2a344-9374-765e-b92b-2ebe1487e66c" "zenoh-service-r
       h.nonGoal "A fifth holder, more rows, or any other count. `HOLDERS` and `ROWS` stay as they are." h.agentDefault;
       h.nonGoal "A judge that reads the core. The judge reads what the Rust test prints and compares digests of payloads it writes from a seed, so a test that printed the expected lines without driving the core would pass. The implementation review checks that the test calls the core." h.agentDefault;
       h.nonGoal "A cell of 4080 or 8176 bytes, or a core of four holders and six rows, in this exam. It runs two cells, 12 and 1024 bytes. `zenoh_service_stack_check` runs the service size and must keep passing." h.agentDefault;
-      h.nonGoal "A place for the arena of the service. The arena is memory the owner declares beyond the core. If the service cannot hold it in its declared stack, the implementation stops and a planning change decides where it lives." h.agentDefault;
+      h.nonGoal "A place for the arena of the service. The arena is memory the owner declares beyond the core, and `zenoh_service_stack_check` counts it only if the Rust stack test prints it. The implementation adds the arena to the `locals` line of `components/lib/src/zenoh_service_stack.rs`, which `owns` covers, so the stack judge's need keeps the sample bytes it counted inside the core before. That judge bounds each printed value and pins none, so it accepts the larger line, and it is a grader that this item does not change. If the service cannot hold the arena in its declared stack, the implementation stops and a planning change decides where it lives." h.agentDefault;
     };
     requirements = {
       h.req "a-sample-lives-in-a-cell"
@@ -42,10 +42,10 @@ item :: s.Item = (h.task "01a2a344-9374-765e-b92b-2ebe1487e66c" "zenoh-service-r
         "A ring of four that nobody takes from keeps the newest four of six publications, counts two lost, and says so once. A short sample stored over the cell of a long one carries its own length and its own bytes, and nothing of the long sample before it."
         { "zenoh_service_ranges_check"; };
       h.req "the-core-refuses-what-its-arena-cannot-hold"
-        "A payload one byte over the cell is refused as `too-large`. A core built with a cell that differs from the session's payload bound is refused as `invalid-grants`. An arena one byte shorter than the holders and slots need is refused as `arena-too-small`. A refused call changes no ring."
+        "A payload one byte over the cell is refused as `too-large`. A core built with a cell that differs from the session's payload bound is refused as `invalid-grants`. An arena one byte shorter than the holders and slots need is refused as `arena-too-small`. A refused call changes no ring: after the three refusals, the reader's ring holds the same samples and counts the same loss as before them."
         { "zenoh_service_ranges_check"; };
       h.req "controls-are-refused"
-        "The judge refuses 88 corrupted records before it judges the real run. Eighty-six change the transcript, one is two honest cores of different sizes, and one is two equal cores that hold their slots inline. No two of the 86 are the same record."
+        "The judge refuses 94 corrupted records before it judges the real run. Ninety-two change the transcript, one is two honest cores of different sizes, and one is two equal cores that hold their slots inline. No two of the 92 are the same record."
         { "zenoh_service_ranges_check"; };
       h.req "retained-exams-unchanged"
         "The service, the link, the stack and the server exams, and the booted two-holder composition, are reproduced unchanged. The Rust test of the service exam prints the same 59 cases it printed before, including the refusal of a slot size that differs from the session's payload bound."
@@ -53,8 +53,8 @@ item :: s.Item = (h.task "01a2a344-9374-765e-b92b-2ebe1487e66c" "zenoh-service-r
     };
     acceptance = {
       h.observedWhere "zenoh_service_ranges_check" {
-        h.count "casesObserved" 33;
-        h.count "negativeControlsRefused" 88;
+        h.count "casesObserved" 35;
+        h.count "negativeControlsRefused" 94;
       };
       h.observed "zenoh_service_check";
       h.observed "zenoh_service_link_check";

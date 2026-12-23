@@ -68,7 +68,8 @@ def config_lines(name: str, cell: int) -> list[str]:
     # the cells of the third and the fourth, which held a long and a short sample.
     wrapped = [(3, cell), (4, SHORT), (5, cell), (6, SHORT), (7, SHORT), (8, cell)]
     kept = wrapped[2:]
-    out += [f"{KIND} held {name} {READER} {len(kept)} {len(wrapped) - len(kept)}", f"{KIND} lost {name} {READER} {len(wrapped) - len(kept)}"]
+    lost = len(wrapped) - len(kept)
+    out += [f"{KIND} held {name} wrapped {READER} {len(kept)} {lost}", f"{KIND} lost {name} {READER} {lost}"]
     out += [_delivered(name, "wrapped", READER, sequence, pattern(sequence, length)) for sequence, length in kept]
     out.append(f"{KIND} ok {name} a-full-ring-keeps-the-newest-samples-intact")
     out.append(f"{KIND} ok {name} a-short-sample-over-a-long-one-leaks-nothing")
@@ -77,6 +78,9 @@ def config_lines(name: str, cell: int) -> list[str]:
         f"{KIND} refused {name} core-cell-differs-from-the-session invalid-grants",
         f"{KIND} refused {name} arena-one-byte-short arena-too-small",
     ]
+    # The refusals leave the reader's ring as the wrap left it: a call that stored a truncated sample first would show
+    # another count here.
+    out.append(f"{KIND} held {name} after-refusals {READER} {len(kept)} {lost}")
     out.append(f"{KIND} ok {name} the-core-refuses-what-its-arena-cannot-hold")
     return out
 
@@ -93,7 +97,7 @@ def good_lines(size: int = 1) -> list[str]:
     return out
 
 
-SHAPES = {"config": 6, "size": 4, "delivered": 8, "held": 6, "lost": 5, "refused": 5, "ok": None}
+SHAPES = {"config": 6, "size": 4, "delivered": 8, "held": 7, "lost": 5, "refused": 5, "ok": None}
 
 
 def _shape_ok(fields: list[str]) -> bool:
@@ -171,6 +175,11 @@ def transcript_mutations() -> list[tuple[str, list[str]]]:
     out.append(("a short sample that kept the length of the long one before it", _replace(good, seven, f"{KIND} delivered large wrapped {READER} 7 {large_cell} {digest(pattern(7, SHORT))}")))
     eight = _find(good, "delivered large wrapped", " 8 ")[0]
     out.append(("a full sample stored over a short one that lost its tail", _replace(good, eight, _delivered("large", "wrapped", READER, 8, pattern(8, large_cell)[:SHORT] + bytes(large_cell - SHORT)))))
+    after = _find(good, "held large after-refusals")[0]
+    # The ring is full, so a sample stored before the refusal pushes the oldest out and counts one more loss.
+    more_lost = int(good[after].rsplit(" ", 1)[1]) + 1
+    out.append(("a too-large publish that stored a truncated sample before it was refused", _replace(good, after, good[after].rsplit(" ", 1)[0] + f" {more_lost}")))
+    out.append(("a refused call that dropped a sample from the ring", _replace(good, after, f"{KIND} held large after-refusals {READER} {SLOTS - 1} 2")))
     size_large = _find(good, "size large")[0]
     out.append(("a core that grows with its cell", _replace(good, size_large, f"{KIND} size large {1 + HOLDERS * SLOTS * (large_cell - CONFIGS[0][1])}")))
     out.append(("a core that holds the cell of the small exam in the large one", _replace(good, _find(good, "config large")[0], f"{KIND} config large {HOLDERS} {SLOTS} {CONFIGS[0][1]}")))
@@ -231,8 +240,8 @@ def all_controls() -> int:
 
 # What the item fixes, held here as well so the gate stays correct after the item is closed and moved to
 # .tasks/terminal. While the item is open its stored predicates are compared with these. Both are exact.
-PINNED_CASES = 33
-PINNED_CONTROLS = 88
+PINNED_CASES = 35
+PINNED_CONTROLS = 94
 ITEM = ROOT / ".tasks" / "items" / "zenoh-service-ranges.zt"
 
 
