@@ -2,20 +2,15 @@ s ::= import "./schema.zt";
 h ::= import "./helpers.zt";
 
 item :: s.Item = (h.task "01a2a33a-b30e-74a2-9cb0-b69f494a5d61" "zenoh-client-chunks" "zenoh-service-client"
-  "A holder moves a Zenoh sample of up to 8176 bytes in chunks of the 4096-byte data page"
-  "A holder can take or publish a sample of at most 4080 bytes, because the sample header and the payload must fit one data page of 4096 bytes. The grants contract allows samples up to 1048576 bytes, and the human chose a sample of 8192 less 16 bytes. The 16 bytes are the sample header of a take. This item defines client protocol version 2: a sample moves in at most two chunks, chunk 0 of 4080 bytes beside the header and chunk 1 of 4096 bytes, so the largest sample is 8176 bytes. Version 1 stays for the holders that use it.")
+  "The Zenoh client protocol version 2 states a chunked sample of up to 8176 bytes"
+  "A holder can take or publish a sample of at most 4080 bytes, because the sample header and the payload must fit one data page of 4096 bytes. The grants contract allows samples up to 1048576 bytes, and the human chose a sample of 8192 less 16 bytes. The 16 bytes are the sample header of a take. This item defines the schema and the generated constants of client protocol version 2, and no behavior: a sample moves in at most two chunks, chunk 0 of 4080 bytes beside the header and chunk 1 of 4096 bytes, so the largest sample is 8176 bytes. Version 1 stays for the holders that use it.")
   with {
     owns = {
-      "contracts/zenoh-service-client/v2/gen_rust.zt";
       "contracts/zenoh-service-client/README.md";
       "scripts/generate/generate-zenoh-service-client-v2-*.py";
-      "scripts/lib/zutai_bindings.py";
       "components/proto/src/zenoh_service_client_v2*.rs";
       "components/proto/src/lib.rs";
       "components/proto/tests/zenoh_service_client_v2*.rs";
-      "components/lib/src/zenoh_service_client.rs";
-      "components/lib/src/zenoh_service_server.rs";
-      "components/services/zenoh-service/src/holders.rs";
       "just/generate.just";
     };
     nonGoals = {
@@ -24,7 +19,7 @@ item :: s.Item = (h.task "01a2a33a-b30e-74a2-9cb0-b69f494a5d61" "zenoh-client-ch
       h.nonGoal "A change to the data page, the ring page or the queue slots. Each stays one page and four slots." h.agentDefault;
       h.nonGoal "The core's ring and the link's payload bound. `zenoh-service-config` lane A owns them, and the server half starts after its `zsc-2-ring-ranges`." h.agentDefault;
       h.nonGoal "`components/services/zenoh-service/src/main.rs`. Lane A owns it." h.agentDefault;
-      h.nonGoal "The adapter's behavior, the server's behavior and the booted exchange. A later planning PR adds an exam for each, and this item's `owns` already covers their paths." h.agentDefault;
+      h.nonGoal "The adapter's behavior, the server's behavior and the booted exchange. Each later lane lands its own item with its own `owns` and exam. The adapter, `holders.rs` and the server are not in this item's `owns`." h.agentDefault;
     };
     decisions = {
       h.decided "sixteen-bytes-are-the-sample-header"

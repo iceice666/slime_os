@@ -125,11 +125,11 @@ def facts(text: str | None = None) -> list[str]:
     found = _guard(v1.constants, text)
     old_text = V1_SCHEMA.read_text(encoding="utf-8")
     out: list[str] = []
-    for name, wanted in PINNED.items():
-        _need(found.get(name) == wanted, f"client-v2: {name} is {found.get(name)}, this version requires {wanted}")
-        out.append(f"constant {name} {wanted}")
+    for name in (*PINNED, *v1.OPERATIONS, *v1.STATUSES, *v1.ITEMS, *v1.ROLES, *FLAGS, "knownCompletionFlags", "maxRows", "requestBytes", "completionBytes", "loanBytes", "sampleHeaderBytes"):
+        _need(name in found, f"client-v2: the schema does not state {name}")
     request_limit, completion_limit = _guard(v1.io_limits)
     sizes: dict[str, int] = {}
+    pinned_layouts: list = []
     for record, (layout_name, size_name) in v1.LAYOUTS.items():
         fields = _guard(v1.layout, text, layout_name)
         declared = _guard(v1._constant, found, size_name)
@@ -140,12 +140,19 @@ def facts(text: str | None = None) -> list[str]:
         for field, _width, signed, array in fields:
             _need(not any(word in field.lower() for word in v1.FORBIDDEN_FIELDS), f"client-v2: {layout_name} has a field named {field}, which names what the endpoint decides")
             _need((array and not signed) if field.startswith("reserved") else not array, f"client-v2: {field} in {layout_name} breaks the reserved rule")
-        _need(fields == LAYOUT_PINS[record], f"client-v2: {layout_name} differs from the pinned layout of {record}")
         _need(declared == _guard(v1._constant, v1.constants(old_text), size_name), f"client-v2: {size_name} differs from version 1")
         sizes[size_name] = declared
+        pinned_layouts.append((record, layout_name, fields))
         out.append(f"layout {record} {declared}")
     _need(sizes["requestBytes"] <= request_limit and sizes["completionBytes"] <= completion_limit, "client-v2: a record exceeds the IO0 payload")
     out.append(f"fits-io0 {sizes['requestBytes']} {sizes['completionBytes']}")
+    request = offsets(_guard(v1.layout, text, "requestLayout"))
+    completion = offsets(_guard(v1.layout, text, "completionLayout"))
+    _need(request["chunk"][1] == completion["chunk"][1], "client-v2: the request and the completion carry the chunk in different widths")
+    _need(found["maxChunks"] - 1 <= 256 ** request["chunk"][1] - 1, "client-v2: the chunk index does not hold the last chunk")
+    _need(found["maxSamplePayloadBytes"] <= 256 ** request["total"][1] - 1, "client-v2: the request total does not hold the largest sample")
+    _need(found["maxSamplePayloadBytes"] <= 256 ** completion["length"][1] - 1, "client-v2: the completion length does not hold the largest sample")
+    out.append(f"fields chunk {request['chunk'][1]} total {request['total'][1]}")
     for layout_name, kept in KEPT.items():
         new = offsets(_guard(v1.layout, text, layout_name))
         old = offsets(_guard(v1.layout, old_text, layout_name))
@@ -155,13 +162,6 @@ def facts(text: str | None = None) -> list[str]:
             start, width, _ = new[field]
             _need(any(s <= start and start + width <= s + w and name.startswith("reserved") for name, (s, w, _g) in old.items()), f"client-v2: {field} in {layout_name} does not sit in reserved bytes of version 1")
     out.append("offsets kept from version 1")
-    request = offsets(_guard(v1.layout, text, "requestLayout"))
-    completion = offsets(_guard(v1.layout, text, "completionLayout"))
-    _need(request["chunk"][1] == completion["chunk"][1], "client-v2: the request and the completion carry the chunk in different widths")
-    _need(found["maxChunks"] - 1 <= 256 ** request["chunk"][1] - 1, "client-v2: the chunk index does not hold the last chunk")
-    _need(found["maxSamplePayloadBytes"] <= 256 ** request["total"][1] - 1, "client-v2: the request total does not hold the largest sample")
-    _need(found["maxSamplePayloadBytes"] <= 256 ** completion["length"][1] - 1, "client-v2: the completion length does not hold the largest sample")
-    out.append(f"fields chunk {request['chunk'][1]} total {request['total'][1]}")
     _need(found["firstChunkBytes"] == found["dataBytes"] - found["sampleHeaderBytes"], "client-v2: chunk 0 and the sample header do not fill the data page")
     _need(found["laterChunkBytes"] == found["dataBytes"], "client-v2: a later chunk does not fill the data page")
     _need(found["maxSamplePayloadBytes"] == found["firstChunkBytes"] + (found["maxChunks"] - 1) * found["laterChunkBytes"], "client-v2: the largest payload is not the sum of the chunks")
@@ -188,6 +188,12 @@ def facts(text: str | None = None) -> list[str]:
     for total, expected in ((1, [1]), (4080, [4080]), (4081, [4080, 1]), (8176, [4080, 4096])):
         _need(chunk_plan(total, found) == expected, f"client-v2: a sample of {total} bytes is not cut as {expected}")
     out.append("plan 1 4080 4081 8176")
+    # The pins come last, so a control that breaks a derived rule is refused by that rule and not by its pin.
+    for record, layout_name, fields in pinned_layouts:
+        _need(fields == LAYOUT_PINS[record], f"client-v2: {layout_name} differs from the pinned layout of {record}")
+    for name, wanted in PINNED.items():
+        _need(found.get(name) == wanted, f"client-v2: {name} is {found.get(name)}, this version requires {wanted}")
+        out.append(f"constant {name} {wanted}")
     return out
 
 
@@ -223,21 +229,21 @@ def mutations() -> list[tuple[str, object]]:
         ("chunk 0 that ignores the header", _both(_edit("firstChunkBytes :: Int = 4080;", "firstChunkBytes :: Int = 4096;"), _edit("maxSamplePayloadBytes :: Int = 8176;", "maxSamplePayloadBytes :: Int = 8192;"))),
         ("a later chunk that leaves the page unfilled", _both(_edit("laterChunkBytes :: Int = 4096;", "laterChunkBytes :: Int = 4080;"), _edit("maxSamplePayloadBytes :: Int = 8176;", "maxSamplePayloadBytes :: Int = 8160;"))),
         ("three chunks with the largest payload kept", _edit("maxChunks :: Int = 2;", "maxChunks :: Int = 3;")),
-        ("a largest payload past the grants limit", _both(_edit("maxChunks :: Int = 2;", "maxChunks :: Int = 257;"), _edit("maxSamplePayloadBytes :: Int = 8176;", "maxSamplePayloadBytes :: Int = 1048576;"))),
+        ("a largest payload past the grants limit", _both(_edit("maxChunks :: Int = 2;", "maxChunks :: Int = 257;"), _edit("maxSamplePayloadBytes :: Int = 8176;", "maxSamplePayloadBytes :: Int = 1052656;"))),
         ("a request size that the layout does not add up to", _edit("requestBytes :: Int = 32;", "requestBytes :: Int = 33;")),
         ("a completion size that the layout does not add up to", _edit("completionBytes :: Int = 24;", "completionBytes :: Int = 23;")),
         ("a sample header size that the layout does not add up to", _edit("sampleHeaderBytes :: Int = 16;", "sampleHeaderBytes :: Int = 17;")),
         ("a loan size that the layout does not add up to", _edit("loanBytes :: Int = 64;", "loanBytes :: Int = 65;")),
         ("a request layout that drops the chunk", _edit(REQ_ROW, FLAGS_LINE + '  { name = "row"; width = 2; signed = false; byteArray = false; };\n  { name = "reserved0"; width = 2; signed = false; byteArray = true; };\n')),
-        ("a request chunk that is a byte", _edit(REQ_ROW, FLAGS_LINE + '  { name = "row"; width = 2; signed = false; byteArray = false; };\n  { name = "chunk"; width = 1; signed = false; byteArray = false; };\n  { name = "pad"; width = 1; signed = false; byteArray = true; };\n')),
-        ("a request total that is two bytes", _edit(REQ_TOTAL, '  { name = "total"; width = 2; signed = false; byteArray = false; };\n  { name = "reserved"; width = 10; signed = false; byteArray = true; };\n')),
+        ("a request chunk that is a byte", _both(_edit(REQ_ROW, FLAGS_LINE + '  { name = "row"; width = 2; signed = false; byteArray = false; };\n  { name = "chunk"; width = 1; signed = false; byteArray = false; };\n'), _edit(REQ_TOTAL, '  { name = "total"; width = 4; signed = false; byteArray = false; };\n  { name = "reserved"; width = 9; signed = false; byteArray = true; };\n'))),
+        ("a request total that is one byte", _edit(REQ_TOTAL, '  { name = "total"; width = 1; signed = false; byteArray = false; };\n  { name = "reserved"; width = 11; signed = false; byteArray = true; };\n')),
         ("a request total that is signed", _edit('{ name = "total"; width = 4; signed = false;', '{ name = "total"; width = 4; signed = true;')),
         ("the request total moved before the sequence", _edit('  { name = "sequence"; width = 8; signed = true; byteArray = false; };\n  { name = "total"; width = 4; signed = false; byteArray = false; };\n', '  { name = "total"; width = 4; signed = false; byteArray = false; };\n  { name = "sequence"; width = 8; signed = true; byteArray = false; };\n')),
         ("the request row moved", _edit('  { name = "flags"; width = 1; signed = false; byteArray = false; };\n  { name = "row"; width = 2; signed = false; byteArray = false; };\n  { name = "chunk"; width = 2; signed = false; byteArray = false; };', '  { name = "flags"; width = 1; signed = false; byteArray = false; };\n  { name = "chunk"; width = 2; signed = false; byteArray = false; };\n  { name = "row"; width = 2; signed = false; byteArray = false; };')),
-        ("a completion chunk narrower than the request chunk", _edit(CMP_CHUNK, '  { name = "chunk"; width = 1; signed = false; byteArray = false; };\n  { name = "pad"; width = 1; signed = false; byteArray = true; };\n  { name = "length"; width = 4; signed = false; byteArray = false; };\n  { name = "flags"; width = 4;')),
+        ("a completion chunk narrower than the request chunk", _edit(CMP_CHUNK, '  { name = "chunk"; width = 1; signed = false; byteArray = false; };\n  { name = "length"; width = 5; signed = false; byteArray = false; };\n  { name = "flags"; width = 4;')),
         ("a completion length of two bytes", _edit('{ name = "length"; width = 4; signed = false; byteArray = false; };\n  { name = "flags"; width = 4;', '{ name = "length"; width = 2; signed = false; byteArray = false; };\n  { name = "flags"; width = 6;')),
-        ("a request field that names a key", _edit('{ name = "total"; width = 4;', '{ name = "key"; width = 4;')),
-        ("a request field that names a holder", _edit('{ name = "reserved"; width = 8; signed = false; byteArray = true; };\n};\n\ncompletionLayout', '{ name = "holder"; width = 8; signed = false; byteArray = false; };\n};\n\ncompletionLayout')),
+        ("a request field that names a key", _both(_edit('{ name = "total"; width = 4;', '{ name = "key"; width = 4;'), _edit("  total : Int;", "  key : Int;"))),
+        ("a request field that names a holder", _both(_edit('{ name = "total"; width = 4;', '{ name = "holder"; width = 4;'), _edit("  total : Int;", "  holder : Int;"))),
         ("a request sequence that is unsigned", _edit('{ name = "sequence"; width = 8; signed = true; byteArray = false; };\n  { name = "total"', '{ name = "sequence"; width = 8; signed = false; byteArray = false; };\n  { name = "total"')),
         ("a completion status that is unsigned", _edit('{ name = "status"; width = 4; signed = true;', '{ name = "status"; width = 4; signed = false;')),
         ("a reserved field that is not a byte array", _edit('{ name = "reserved"; width = 8; signed = false; byteArray = true; };\n};\n\ncompletionLayout', '{ name = "reserved"; width = 8; signed = false; byteArray = false; };\n};\n\ncompletionLayout')),
@@ -353,7 +359,7 @@ def generated_controls() -> int:
         ("a constant's value changed", honest.replace("MAX_SAMPLE_PAYLOAD_BYTES: i64 = 8176", "MAX_SAMPLE_PAYLOAD_BYTES: i64 = 4080")),
         ("a constant removed", "".join(line for line in lines if "FIRST_CHUNK_BYTES" not in line)),
         ("a constant added", honest + "pub const EXTRA: i64 = 1;\n"),
-        ("two constants swapped", "".join(lines[:2] + [lines[3], lines[2]] + lines[4:])),
+        ("two constants swapped", "".join(lines[:3] + [lines[4], lines[3]] + lines[5:])),
         ("a type changed", honest.replace(": i64 =", ": u32 =", 1)),
         ("the header removed", "".join(lines[2:])),
         ("a comment appended", honest + "// a comment\n"),
