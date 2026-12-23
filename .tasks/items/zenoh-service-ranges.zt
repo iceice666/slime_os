@@ -36,7 +36,7 @@ item :: s.Item = (h.task "01a2a344-9374-765e-b92b-2ebe1487e66c" "zenoh-service-r
         "The core is built with 12 and with 1024 bytes of cell, over the same holders and ring slots. In each, a publication whose payload fills the cell is taken intact by the publisher and by a second subscriber. The two takers read the same 12 and 1024 bytes the judge wrote from a seed, compared by length and digest."
         { "zenoh_service_ranges_check"; };
       h.req "the-size-of-the-core-does-not-depend-on-the-cell"
-        "The core prints its size for each of the two cells, and the two sizes are equal. The judge requires equality and pins no size, so a smaller honest core is accepted and a core that grows with its cell is refused."
+        "The core prints its size for each of the two cells, and the two sizes are equal and below the 12288 bytes that three holders of four slots take if each slot holds 1024 payload bytes inline. The judge pins no size, so a smaller honest core is accepted. A core that grows with its cell is refused, and so is an equal pair of cores that hold their slots inline."
         { "zenoh_service_ranges_check"; };
       h.req "a-full-ring-keeps-the-newest-samples-intact"
         "A ring of four that nobody takes from keeps the newest four of six publications, counts two lost, and says so once. A short sample stored over the cell of a long one carries its own length and its own bytes, and nothing of the long sample before it."
@@ -45,7 +45,7 @@ item :: s.Item = (h.task "01a2a344-9374-765e-b92b-2ebe1487e66c" "zenoh-service-r
         "A payload one byte over the cell is refused as `too-large`. A core built with a cell that differs from the session's payload bound is refused as `invalid-grants`. An arena one byte shorter than the holders and slots need is refused as `arena-too-small`. A refused call changes no ring."
         { "zenoh_service_ranges_check"; };
       h.req "controls-are-refused"
-        "The judge refuses 87 corrupted records before it judges the real run. Eighty-six change the transcript, and one is two honest cores of different sizes. No two of the 86 are the same record."
+        "The judge refuses 88 corrupted records before it judges the real run. Eighty-six change the transcript, one is two honest cores of different sizes, and one is two equal cores that hold their slots inline. No two of the 86 are the same record."
         { "zenoh_service_ranges_check"; };
       h.req "retained-exams-unchanged"
         "The service, the link, the stack and the server exams, and the booted two-holder composition, are reproduced unchanged. The Rust test of the service exam prints the same 59 cases it printed before, including the refusal of a slot size that differs from the session's payload bound."
@@ -54,7 +54,7 @@ item :: s.Item = (h.task "01a2a344-9374-765e-b92b-2ebe1487e66c" "zenoh-service-r
     acceptance = {
       h.observedWhere "zenoh_service_ranges_check" {
         h.count "casesObserved" 33;
-        h.count "negativeControlsRefused" 87;
+        h.count "negativeControlsRefused" 88;
       };
       h.observed "zenoh_service_check";
       h.observed "zenoh_service_link_check";

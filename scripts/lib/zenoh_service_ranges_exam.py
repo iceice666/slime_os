@@ -28,6 +28,8 @@ CONFIGS = (("small", 12), ("large", 1024))
 HOLDERS = 3
 SLOTS = 4
 SHORT = 5
+# What the slots of every holder take if each holds its payload inline at the large cell. A core below this holds none inline.
+INLINE_BYTES = HOLDERS * SLOTS * CONFIGS[1][1]
 # The holders of the retained service exam: `a` publishes and subscribes on `k1`, and `b` subscribes on `k1`.
 PUBLISHER = "a"
 READER = "b"
@@ -112,8 +114,11 @@ def judge(lines: list[str]) -> tuple[int, int]:
     _need(len(sizes) == len(CONFIGS), f"{KIND}: {len(sizes)} size lines, one for each of the {len(CONFIGS)} cores is required")
     values = [line.split()[3] for line in sizes]
     _need(all(value.isdecimal() and int(value) >= 1 for value in values), f"{KIND}: a size that is not a whole number of bytes: {sizes}")
-    # A core that holds its payloads inline grows with the cell. The size is judged equal and not pinned.
+    # A core that holds its payloads inline grows with the cell. The size is judged equal, and below what the holders' slots
+    # would take at the large cell, and not pinned: a core that holds its slots inline at the large cell is at least that big,
+    # and equal sizes alone would accept it.
     _need(len(set(values)) == 1, f"{KIND}: the core is {values[0]} bytes for a cell of {CONFIGS[0][1]} and {values[1]} bytes for a cell of {CONFIGS[1][1]}")
+    _need(int(values[0]) < INLINE_BYTES, f"{KIND}: the core is {values[0]} bytes, which is not below the {INLINE_BYTES} that {HOLDERS} holders of {SLOTS} slots take inline at a cell of {CONFIGS[1][1]}")
     wanted = good_lines(int(values[0]))
     for index, (seen, want) in enumerate(zip(lines, wanted, strict=False)):
         _need(seen == want, f"{KIND} line {index + 1} is {seen!r}, the exam requires {want!r}")
@@ -200,15 +205,23 @@ def transcript_controls() -> int:
 
 
 def size_controls() -> int:
-    """The size of the core is judged against a rule, so two different honest sizes are both accepted and an unequal pair
-    is refused. A judge that pinned one size would refuse a smaller honest core."""
-    for size in (1, 640, 4096):
+    """The size of the core is judged against a rule, so different honest sizes are accepted, and an unequal pair and an equal
+    pair that is not below the inline size are refused. A judge that pinned one size would refuse a smaller honest core."""
+    for size in (1, 640, 4096, INLINE_BYTES - 1):
         judge(good_lines(size))
+    inline = good_lines(INLINE_BYTES + HOLDERS * 8)
+    try:
+        judge(inline)
+    except RangesError as error:
+        _need("not below" in str(error), f"control: a core that holds its slots inline was refused for another reason: {error}")
+        refused = 1
+    else:
+        raise RangesError("control: the ranges judge accepted two equal cores that hold their slots inline")
     unequal = [line.replace("{size}", "1") for line in config_lines(*CONFIGS[0])] + [line.replace("{size}", "2") for line in config_lines(*CONFIGS[1])] + [CLOSING]
     try:
         judge(unequal)
     except RangesError:
-        return 1
+        return refused + 1
     raise RangesError("control: the ranges judge accepted two cores of different sizes")
 
 
@@ -219,7 +232,7 @@ def all_controls() -> int:
 # What the item fixes, held here as well so the gate stays correct after the item is closed and moved to
 # .tasks/terminal. While the item is open its stored predicates are compared with these. Both are exact.
 PINNED_CASES = 33
-PINNED_CONTROLS = 87
+PINNED_CONTROLS = 88
 ITEM = ROOT / ".tasks" / "items" / "zenoh-service-ranges.zt"
 
 
