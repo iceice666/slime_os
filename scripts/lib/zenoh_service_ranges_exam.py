@@ -69,19 +69,21 @@ def config_lines(name: str, cell: int) -> list[str]:
     wrapped = [(3, cell), (4, SHORT), (5, cell), (6, SHORT), (7, SHORT), (8, cell)]
     kept = wrapped[2:]
     lost = len(wrapped) - len(kept)
-    out += [f"{KIND} held {name} wrapped {READER} {len(kept)} {lost}", f"{KIND} lost {name} {READER} {lost}"]
-    out += [_delivered(name, "wrapped", READER, sequence, pattern(sequence, length)) for sequence, length in kept]
-    out.append(f"{KIND} ok {name} a-full-ring-keeps-the-newest-samples-intact")
-    out.append(f"{KIND} ok {name} a-short-sample-over-a-long-one-leaks-nothing")
+    out.append(f"{KIND} held {name} wrapped {READER} {len(kept)} {lost}")
+    # The three refusals run while the reader's ring is still full and nobody has taken from it, so a call that stored a
+    # truncated sample before it was refused would push the oldest sample out and count one more loss. The takes come after:
+    # the first take reports the loss and clears it, and each of the four later takes empties a slot.
     out += [
         f"{KIND} refused {name} publish-payload-one-over-the-cell too-large",
         f"{KIND} refused {name} core-cell-differs-from-the-session invalid-grants",
         f"{KIND} refused {name} arena-one-byte-short arena-too-small",
     ]
-    # The refusals leave the reader's ring as the wrap left it: a call that stored a truncated sample first would show
-    # another count here.
     out.append(f"{KIND} held {name} after-refusals {READER} {len(kept)} {lost}")
     out.append(f"{KIND} ok {name} the-core-refuses-what-its-arena-cannot-hold")
+    out.append(f"{KIND} lost {name} {READER} {lost}")
+    out += [_delivered(name, "wrapped", READER, sequence, pattern(sequence, length)) for sequence, length in kept]
+    out.append(f"{KIND} ok {name} a-full-ring-keeps-the-newest-samples-intact")
+    out.append(f"{KIND} ok {name} a-short-sample-over-a-long-one-leaks-nothing")
     return out
 
 
@@ -176,7 +178,7 @@ def transcript_mutations() -> list[tuple[str, list[str]]]:
     eight = _find(good, "delivered large wrapped", " 8 ")[0]
     out.append(("a full sample stored over a short one that lost its tail", _replace(good, eight, _delivered("large", "wrapped", READER, 8, pattern(8, large_cell)[:SHORT] + bytes(large_cell - SHORT)))))
     after = _find(good, "held large after-refusals")[0]
-    # The ring is full, so a sample stored before the refusal pushes the oldest out and counts one more loss.
+    # The ring is full while the refusals run, so a sample stored before a refusal pushes the oldest out and counts one more loss.
     more_lost = int(good[after].rsplit(" ", 1)[1]) + 1
     out.append(("a too-large publish that stored a truncated sample before it was refused", _replace(good, after, good[after].rsplit(" ", 1)[0] + f" {more_lost}")))
     out.append(("a refused call that dropped a sample from the ring", _replace(good, after, f"{KIND} held large after-refusals {READER} {SLOTS - 1} 2")))
