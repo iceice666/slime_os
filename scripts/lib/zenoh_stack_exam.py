@@ -94,6 +94,7 @@ FRAME_ARRAYS = (
     "let mut keys = [[0u8; grants::MAX_KEY_BYTES]; ROWS];",
     "let mut key_lens = [0usize; ROWS];",
     "let mut stored: [(usize, bool, bool); ROWS] = [(0, false, false); ROWS];",
+    "let mut arena = [0u8; ARENA_BYTES];",
     "let mut page = [0u8; PAGE_ROWS * grants::ENTRY_BYTES];",
 )
 
