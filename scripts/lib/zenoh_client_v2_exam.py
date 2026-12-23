@@ -174,7 +174,7 @@ def facts(text: str | None = None) -> list[str]:
     _need(all(found[name] > 0 for name in v1.OPERATIONS) and all(found[name] < 0 for name in v1.STATUSES[1:]), "client-v2: an operation is not positive or a failure is not negative")
     _need(found["itemNone"] == 0 and found["itemSample"] > 0 and found["itemLoss"] > 0, "client-v2: the items are not none, then two positive values")
     out.append("signs operations statuses items")
-    for label, names, layout_name, field_name in CARRIED_BY:
+    for _label, names, layout_name, field_name in CARRIED_BY:
         _, width, signed = offsets(_guard(v1.layout, text, layout_name))[field_name]
         low, high = (-(1 << (8 * width - 1)), (1 << (8 * width - 1)) - 1) if signed else (0, (1 << (8 * width)) - 1)
         for name in names:
