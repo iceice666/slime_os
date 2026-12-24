@@ -355,7 +355,8 @@ serves whole-frame samples only, so a session that reassembles fragments is refu
 
 The core holds no payload bytes. A ring slot holds a sample's length and where its cell starts, and the bytes
 live in an arena that the caller lends on each call that stores or reads a sample. A cell is as long as the
-session's payload bound, and `Core::new` refuses a core built with another cell length as `invalid-grants`.
+session's payload bound. `Core::new` builds the core with that length, and `Core::with_cell` refuses another cell
+length as `invalid-grants`.
 The arena is one cell for each slot of each holder, then one more cell for a publication that waits for the
 link, so `Core::arena_bytes` is `(holders * slots + 1) * cell`. An arena shorter than that is refused as
 `arena-too-small` before any ring changes, on every call that stores a sample. The size of the core therefore
