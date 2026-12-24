@@ -1,0 +1,29 @@
+s ::= import "./schema.zt";
+h ::= import "./helpers.zt";
+
+item :: s.Item = (h.bug "01a2a760-f263-71fb-88d5-ec5eb0a21995" "zenoh-rmw-apt-library-path" "zenoh-transport"
+  "The live Zenoh checks keep the operator's LD_LIBRARY_PATH, so an apt Jazzy can start rmw_zenohd"
+  "The three operator checks `zenoh_rmw_live_check`, `zenoh_rmw_discover_check` and `zenoh_rmw_parity_live_check` set `LD_LIBRARY_PATH` to `<SLIME_ROS_ENV>/lib` and drop the operator's own value. An apt install of Jazzy keeps `libzenohc.so` in `/opt/ros/jazzy/opt/zenoh_cpp_vendor/lib/`, so `rmw_zenohd` stops with `error while loading shared libraries: libzenohc.so`. Reported from a run on an apt install.")
+  with {
+    intent = #planned;
+    owns = {
+      "scripts/check/check-zenoh-profile0.py";
+    };
+    requirements = {
+      h.req "the-outer-library-path-is-kept"
+        "The checker builds `LD_LIBRARY_PATH` for the router and `ros2` as `<SLIME_ROS_ENV>/lib`, then a colon, then the operator's own `LD_LIBRARY_PATH` when it is set and not empty. With none set, the value is `<SLIME_ROS_ENV>/lib` alone."
+        { "zenoh_rmw_discover_check"; };
+    };
+    acceptance = {
+      h.observedWhere "zenoh_rmw_discover_check" {
+        h.count "casesObserved" 8;
+        h.count "negativeControlsRefused" 39;
+      };
+    };
+    nonGoals = {
+      h.nonGoal "A flat ROS prefix, a change to `PYTHONPATH`, or any other variable. The operator of an apt install sets the outer `LD_LIBRARY_PATH` to the vendor library directory." h.agentDefault;
+      h.nonGoal "A change to the exam or to the case and control counts of the three targets." h.agentDefault;
+    };
+  };
+
+item
