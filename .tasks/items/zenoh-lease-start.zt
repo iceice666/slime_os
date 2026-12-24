@@ -28,9 +28,6 @@ item :: s.Item = (h.bug "01a2a768-ef6f-72f2-a955-1cf0620bfdc0" "zenoh-lease-star
       h.nonGoal "A booted run with a slow connection. The judge reads declarations, and a lease that starts at the open time changes only the deadline of the handshake." h.agentDefault;
       h.nonGoal "Any other line of `main.rs`. Lane A items own the limits, the counts and the identity." h.agentDefault;
     };
-    knownLimits = {
-      h.knownLimit "zenoh_lease_start_check" "The judge shows that the call reads the clock, and not that a slow connection now opens. The reporter's board run showed that." h.agentDefault;
-    };
   };
 
 item

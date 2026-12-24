@@ -37,31 +37,35 @@ def read_file(path: str) -> str:
         raise LeaseStartError(f"{path} cannot be read: {error}") from error
 
 
-def check_facts() -> int:
+def check_facts(read=read_file) -> int:
     try:
-        count = facts.check(FACTS, read_file)
+        count = facts.check(FACTS, read)
     except facts.FactsError as error:
         raise LeaseStartError(str(error)) from error
     for name, path, pattern, _example in ABSENT:
-        if re.search(pattern, read_file(path), re.MULTILINE) is not None:
+        if re.search(pattern, read(path), re.MULTILINE) is not None:
             raise LeaseStartError(f"{name}: {path} still matches {pattern}")
     return count + len(ABSENT)
 
 
 def controls() -> int:
-    """Each fact removed in turn is refused by name, and each absent declaration is refused when it is present."""
+    """Each declaration removed in turn, and each absent declaration added in turn, is refused by name."""
     try:
         refused = facts.controls(FACTS)
+        corpus = facts.honest_corpus(FACTS)
     except facts.FactsError as error:
         raise LeaseStartError(str(error)) from error
-    corpus = facts.honest_corpus(FACTS)
-    for name, path, pattern, example in ABSENT:
-        if re.search(pattern, example, re.MULTILINE) is None:
-            raise LeaseStartError(f"{name}: its example does not match its own pattern")
-        for fact_name, fact_path, fact_pattern, _fact_example in FACTS:
-            if fact_path == path and re.search(fact_pattern, example, re.MULTILINE) is not None:
-                raise LeaseStartError(f"{name}: its example also satisfies the fact {fact_name}")
-        if re.search(pattern, corpus[path], re.MULTILINE) is not None:
-            raise LeaseStartError(f"{name}: the honest file already matches it")
+    if check_facts(corpus.__getitem__) != len(FACTS) + len(ABSENT):
+        raise LeaseStartError("the honest file set was not accepted")
+    for name, path, _pattern, example in ABSENT:
+        altered = dict(corpus)
+        altered[path] = corpus[path] + example + "\n"
+        try:
+            check_facts(altered.__getitem__)
+        except LeaseStartError as error:
+            if not str(error).startswith(f"{name}:"):
+                raise LeaseStartError(f"{name}: refused at the wrong declaration: {error}") from error
+        else:
+            raise LeaseStartError(f"{name}: the check accepted a file set that holds it")
         refused += 1
     return refused
