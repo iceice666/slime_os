@@ -29,7 +29,7 @@ item :: s.Item = (h.bug "01a2a768-ef6f-72f2-a955-1cf0620bfdc0" "zenoh-lease-star
       h.nonGoal "Any other line of `main.rs`. Lane A items own the limits, the counts and the identity." h.agentDefault;
     };
     knownLimits = {
-      h.limit "declarations-not-behavior" "The judge shows that the call reads the clock, and not that a slow connection now opens. The board run of the reporter showed that." h.agentDefault;
+      h.knownLimit "zenoh_lease_start_check" "The judge shows that the call reads the clock, and not that a slow connection now opens. The reporter's board run showed that." h.agentDefault;
     };
   };
 
