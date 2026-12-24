@@ -1469,6 +1469,27 @@ mod tests {
         assert!(io.queue.is_some());
     }
 
+    /// The statuses of three publications of one chunk each: the service denies, its link is closed, it accepts. Each
+    /// is the status the adapter returned from a reply, and none is written here.
+    fn refusal_statuses() -> (i32, i32, i32) {
+        slime_rt::test_script(std::vec::Vec::new(), std::vec::Vec::new());
+        let mut ring = [0u8; RING_BYTES];
+        let mut data = [0u8; DATA_BYTES];
+        let mut io = session(&mut ring, &mut data, 3);
+        let reply = |status: i64, chunk: u16| {
+            answer(wire::OP_PUBLISH, status, wire::ITEM_NONE, 2, chunk, 0, 0)
+        };
+        complete(&mut io, 1, reply(wire::STATUS_DENIED, 0), 0);
+        complete(&mut io, 2, reply(wire::STATUS_LINK_CLOSED, 0), 0);
+        complete(&mut io, 3, publish_answer(0, true, REACHED), 1);
+        let denied = io.publish(2, 1, &[1]).unwrap();
+        let closed = io.publish(2, 2, &[1]).unwrap();
+        let sent = io.publish(2, 3, &[1]).unwrap();
+        assert!(io.queue.is_some());
+        assert_eq!(slime_rt::test_returns(), 0);
+        (denied.status, closed.status, sent.status)
+    }
+
     fn a_request_outside_the_protocol_is_refused_before_it_is_published() {
         slime_rt::test_script(std::vec::Vec::new(), std::vec::Vec::new());
         let mut ring = [0u8; RING_BYTES];
@@ -1507,7 +1528,8 @@ mod tests {
         );
         let accepted = io.take(&mut exact).unwrap();
         line(&std::format!("take largest-buffer {}", accepted.status));
-        line(&std::format!("status {} {} {}", -1, -5, 0));
+        let (denied, closed, sent) = refusal_statuses();
+        line(&std::format!("status {denied} {closed} {sent}"));
         assert_eq!(accepted.item, Item::None);
         assert_eq!(io.queue.as_ref().unwrap().submitted(), 1);
     }
