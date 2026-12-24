@@ -59,13 +59,9 @@ work_items:
 
 kani_proofs:
   extends: .slime-image
-  cache:
-    key:
-      prefix: slime-kani-v1-x86_64-$SLIME_CI_IMAGE_TAG
-      files: [flake.lock, nix/kani.nix]
-    paths: [build/kani-cache]
   script:
-    # Apart from the proofs, so that a broken pin does not read as a broken
-    # proof.
-    - bash .gitlab/ci/slime-env kani
+    # The image does not hold Kani. Its build is apart from the proofs, so that
+    # a broken pin does not read as a broken proof. It is not cached: saving
+    # the closure takes half as long as building it from the pinned bundle.
+    - nix build .#kani --no-link
     - nix develop .#kani --command just kani_io_proofs kani_virtio_proofs
