@@ -4,6 +4,10 @@
 #   slime-env enter   start the dev shell once and fetch every locked crate
 #   slime-env leave   prune the Zutai evaluation store before GitLab saves it
 #   slime-env fetch   the crate fetch; `enter` runs it inside the dev shell
+#
+# And the one tool the image lacks:
+#
+#   slime-env kani    realize the pinned Kani from the job cache or its sources
 set -euo pipefail
 
 cargo_home="${CARGO_HOME:-$HOME/.cargo}"
@@ -11,6 +15,7 @@ delta=build/ci-cargo
 store=build/zutai-cache
 # Outside the checkout. `leave` runs in a new shell of the same container.
 prune_flag=/tmp/slime-zutai-prune
+kani_cache=build/kani-cache
 
 crates() { find "$cargo_home/registry/cache" -name '*.crate' 2>/dev/null | sort; }
 
@@ -62,7 +67,7 @@ enter() {
   local started before
   started="$(mktemp)"
   before="$(mktemp)"
-  mkdir -p "$delta" "$cargo_home"
+  mkdir -p "$delta" "$cargo_home/registry/cache"
   cp -r "$delta/." "$cargo_home/"
   crates > "$before"
   echo "crates: $(wc -l < "$before") present, $(find "$delta" -name '*.crate' | wc -l) of them from the cache"
@@ -96,7 +101,25 @@ leave() {
   echo "Zutai store: $before evaluations, $(find "$store" -type f | wc -l) kept, $(du -sh "$store" | cut -f1)"
 }
 
+# The job cache holds a Nix binary cache with the closure of `.#kani`. Nix looks
+# a path up by its hash, so an outdated cache is a miss, not a wrong tool.
+# `trusted` accepts the unsigned paths that this function wrote.
+kani() {
+  local cache out entry
+  cache="file://$PWD/$kani_cache"
+  mkdir -p "$kani_cache"
+  out="$(nix build .#kani --no-link --print-out-paths --extra-substituters "$cache?trusted=true")"
+  entry="$(basename "$out")"
+  if [ -e "$kani_cache/${entry%%-*}.narinfo" ]; then
+    echo "Kani: restored from the job cache"
+    return
+  fi
+  rm -rf "$kani_cache"
+  nix copy --to "$cache?compression=zstd" "$out"
+  echo "Kani: built, $(du -sh "$kani_cache" | cut -f1) saved for the job cache"
+}
+
 case "${1:-}" in
-  enter | leave | fetch) "$1" ;;
-  *) echo "usage: slime-env enter|leave|fetch" >&2; exit 2 ;;
+  enter | leave | fetch | kani) "$1" ;;
+  *) echo "usage: slime-env enter|leave|fetch|kani" >&2; exit 2 ;;
 esac
