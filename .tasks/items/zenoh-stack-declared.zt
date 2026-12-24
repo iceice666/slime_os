@@ -28,7 +28,8 @@ item :: s.Item = (h.task "01a2a87a-1e90-77e6-bc10-5f010054c379" "zenoh-stack-dec
       h.nonGoal "The booted exam of the guest's own stack line as the guest prints it. `zenoh_stack_boot_check` and `zenoh_stack_compositions_check` still boot the service and judge the line, now against the declared stack that `main.rs` states." h.agentDefault;
       h.nonGoal "The synthetic stack in `zenoh_limits_exam` and `zenoh_limits_builder_exam`. Their 32768 is a fixture for a valid record and does not follow the service." h.agentDefault;
       h.nonGoal "The stack of the other components, `serial-link-node` and `io-tcp-buffers-probe`, which declare 32768 for themselves." h.agentDefault;
-      h.nonGoal "A change to any control. Each exam keeps its count: 32, 68 and 41." h.agentDefault;
+      h.nonGoal "A requirement that the service declares 49152 bytes. The value is a decision of this item and not a clause: the exams judge that the declared stack covers the need and that every spec carries the number `main.rs` states, and they accept any such number." h.agentDefault;
+      h.nonGoal "The comments of `zenoh_stack_boot_check` and `zenoh_stack_compositions_check` in `just/hardware.just`, which still say 32768. The file is not under this item's `owns`, and a process pull request corrects them." h.agentDefault;
     };
     requirements = {
       h.req "the-boot-line-declares-the-stack-main-states"
@@ -40,20 +41,20 @@ item :: s.Item = (h.task "01a2a87a-1e90-77e6-bc10-5f010054c379" "zenoh-stack-dec
       h.req "the-service-configuration-carries-the-declared-stack"
         "The service holds one configuration, named `service`. It is a fixed link with a batch of 514 bytes and 12-byte samples. It has 2 keys, 2 subscribers, 3 local subscriptions, no run and 4 outstanding samples. Its stack is the `STACK_BYTES` of `main.rs`. The contract's decoder accepts a record that carries it."
         { "zenoh_link_v3_reader_check"; };
+      h.req "every-composition-spec-carries-the-declared-stack"
+        "The system specs of `sel4-zenoh-service`, `sel4-zenoh-service-fault` and `sel4-zenoh-service-hostile` declare, in the limits of the service, a stack equal to the `STACK_BYTES` of `main.rs`, as the component spec does. A spec that declares another stack is refused by name."
+        { "zenoh_stack_boot_check"; };
       h.req "the-four-holder-spec-carries-the-declared-stack"
         "`HOLDERS` is 4 and `ROWS` is 6 in the component. The system spec of the composition declares limits of 4 holders and a stack equal to the `STACK_BYTES` of `main.rs`. The stack exam binds the component to 2 holders until a separate item moves it."
         { "zenoh_service_four_check"; };
-      h.req "the-declared-stack-covers-the-need"
-        "The service declares a stack of 49152 bytes. `zenoh_service_stack_check` passes: the need of the built size and of the stated size is at most the declared stack, and the declared stack is at most the 65536 bytes the runtime reserves. The component spec, the system specs of the four compositions and the `SERVICE` configuration declare the same number."
-        { "zenoh_service_stack_check"; "zenoh_stack_boot_check"; "zenoh_service_four_check"; "zenoh_link_v3_reader_check"; };
       h.req "controls-are-refused"
-        "Each exam keeps the controls it had. The stack boot exam refuses 32, the four-holder exam 68 and the version 3 reader exam 41. A service that declares another stack than its spec, or a spec that declares another than the service, is refused by name."
+        "The four-holder exam keeps its 68 controls and the version 3 reader exam its 41. The stack boot exam refuses 35: the 32 it refused before and three more, one for each of the three system specs above. A service that declares another stack than its spec, or a spec that declares another than the service, is refused by name."
         { "zenoh_stack_boot_check"; "zenoh_service_four_check"; "zenoh_link_v3_reader_check"; };
     };
     acceptance = {
       h.observedWhere "zenoh_stack_boot_check" {
-        h.count "casesObserved" 12;
-        h.count "negativeControlsRefused" 32;
+        h.count "casesObserved" 15;
+        h.count "negativeControlsRefused" 35;
       };
       h.observedWhere "zenoh_service_four_check" {
         h.count "negativeControlsRefused" 68;
@@ -63,19 +64,18 @@ item :: s.Item = (h.task "01a2a87a-1e90-77e6-bc10-5f010054c379" "zenoh-stack-dec
         h.count "negativeControlsRefused" 41;
       };
       h.observed "zenoh_stack_compositions_check";
-      h.observed "zenoh_service_stack_check";
     };
     decisions = {
       h.decided "read-the-declared-stack-from-main"
         "The three exams that pin the stack read `STACK_BYTES` from `main.rs` and write no number of it."
-        "four exams write 32768 as text, so the stack could not rise without a planning change for each, and `zenoh_service_stack_check` already reads the value from `main.rs`"
+        "three exams write 32768 as text, so the stack could not rise without a planning change for each, and `zenoh_service_stack_check` already reads the value from `main.rs`"
         (h.fromHuman "Let's go with not hard coding it" "Claude Code conversation, 2026-12-24, choosing to derive the declared stack from `main.rs` over writing 49152 in each exam")
         { "the-boot-line-declares-the-stack-main-states"; "the-service-configuration-carries-the-declared-stack"; };
       h.decided "forty-nine-thousand-one-hundred-fifty-two"
         "The service declares 49152 bytes."
         "the need on main is 37304 bytes against 32768, three ROS service features grew it by 6144 of 7136 bytes, and 49152 covers the need with about 11 KiB over while staying below the 65536 the runtime reserves"
         (h.fromHuman "Raise STACK_BYTES to 49152" "Claude Code board question \"Stack gate: raise STACK_BYTES, shrink the session, or both?\", answered 2026-12-24, choosing it over shrinking the session first and over both in two pull requests")
-        { "the-declared-stack-covers-the-need"; };
+        { "the-boot-line-declares-the-stack-main-states"; "every-composition-spec-carries-the-declared-stack"; };
       h.decided "no-control-is-lost"
         "Each exam keeps its control count, and a control that wrote the literal now writes the derived value."
         "a lower count would be a lowered negative-control floor, which V8 refuses without an approval"

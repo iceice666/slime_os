@@ -34,6 +34,12 @@ MAIN = f"{COMPONENT}/src/main.rs"
 STACK = f"{COMPONENT}/src/stack.rs"
 RUNTIME = "components/runtime/src/runtime.rs"
 SPEC = "contracts/component-spec/v1/components/zenoh-service.zti"
+# The system specs of the compositions that run the service. The four-holder one is held by `zenoh_service_four_exam`.
+SYSTEM_SPECS = (
+    ("plain", "contracts/system-spec/v1/systems/sel4-zenoh-service.zti"),
+    ("fault", "contracts/system-spec/v1/systems/sel4-zenoh-service-fault.zti"),
+    ("hostile", "contracts/system-spec/v1/systems/sel4-zenoh-service-hostile.zti"),
+)
 SERVICE = arm.SERVICE
 PAINT_DEPTH = 60 * 1024
 # The stack the component declares, read from `STACK_BYTES` in `main.rs`. No number of the stack is written in this module.
@@ -57,6 +63,17 @@ FACTS: tuple[facts.Fact, ...] = (
      "    let top = unsafe { core::ptr::read(core::ptr::addr_of!(__sel4_runtime_common__stack_bottom)) };"),
     ("runtime-stack", RUNTIME, r"^pub const STACK_SIZE: usize = 64 \* 1024;$", "pub const STACK_SIZE: usize = 64 * 1024;"),
     ("spec-stack", SPEC, rf"^\s*stackBytes = {DECLARED};$", f"      stackBytes = {DECLARED};"),
+    # Each composition declares the limits of its service, and their stack is the one the component declares. Only the stack is
+    # held here: the holders, ring slots and samples of each composition are its own.
+    *(
+        (
+            f"system-spec-{name}",
+            path,
+            rf"\bzenohLimits = \{{[^}}]*\bstackBytes = {DECLARED};",
+            f'    {{ name = "zenoh-service"; zenohLimits = {{ stackBytes = {DECLARED}; }}; }};',
+        )
+        for name, path in SYSTEM_SPECS
+    ),
 )
 
 
