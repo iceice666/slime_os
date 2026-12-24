@@ -201,9 +201,9 @@ def good_lines(text: str | None = None) -> list[str]:
     for size in TAKE_SIZES:
         out.extend(_take_lines(size, FULL_BUFFER, "full-buffer", text))
     out.extend(_take_lines(4, SMALL_BUFFER, "small-buffer", text))
-    out.append(f"clientv2io take loss {LOSS}")
-    out.append("clientv2io take none")
-    out.append(f"clientv2io take stopped too-large {STATUS_TOO_LARGE} item none usable")
+    out.append(f"clientv2io take loss {LOSS} requests 1")
+    out.append("clientv2io take none requests 1")
+    out.append(f"clientv2io take stopped too-large {STATUS_TOO_LARGE} item none requests 1 usable")
     for name, error in REFUSED_BEFORE_PUBLISH:
         out.append(f"clientv2io refused {name} {error}")
     out.append(f"clientv2io take largest-buffer {STATUS_SUCCESS}")
