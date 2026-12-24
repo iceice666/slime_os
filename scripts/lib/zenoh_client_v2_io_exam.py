@@ -347,7 +347,7 @@ def reference_controls() -> int:
     honest = good_lines()
     refused = 0
     edits = [
-        ("the request chunk and row swapped", '{ name = "row"; width = 2; signed = false; byteArray = false; };\n  { name = "chunk"; width = 2; signed = false; byteArray = false; };', '{ name = "chunk"; width = 2; signed = false; byteArray = false; };\n  { name = "row"; width = 2; signed = false; byteArray = false; };'),
+        ("the request chunk moved after the sequence", '{ name = "chunk"; width = 2; signed = false; byteArray = false; };\n  { name = "sequence"; width = 8; signed = true; byteArray = false; };', '{ name = "sequence"; width = 8; signed = true; byteArray = false; };\n  { name = "chunk"; width = 2; signed = false; byteArray = false; };'),
         ("the request sequence made unsigned", '{ name = "sequence"; width = 8; signed = true; byteArray = false; };\n  { name = "total"', '{ name = "sequence"; width = 8; signed = false; byteArray = false; };\n  { name = "total"'),
         ("the request chunk and row swapped", '{ name = "row"; width = 2; signed = false; byteArray = false; };\n  { name = "chunk"; width = 2; signed = false; byteArray = false; };\n  { name = "sequence"', '{ name = "chunk"; width = 2; signed = false; byteArray = false; };\n  { name = "row"; width = 2; signed = false; byteArray = false; };\n  { name = "sequence"'),
         ("the request total and sequence swapped", '{ name = "sequence"; width = 8; signed = true; byteArray = false; };\n  { name = "total"; width = 4; signed = false; byteArray = false; };', '{ name = "total"; width = 4; signed = false; byteArray = false; };\n  { name = "sequence"; width = 8; signed = true; byteArray = false; };'),
