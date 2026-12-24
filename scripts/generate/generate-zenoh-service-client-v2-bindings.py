@@ -2,7 +2,7 @@
 
 """Render the constants of `contracts/zenoh-service-client/v2` as the Rust file the Zenoh service and its clients read.
 
-The constants live in `contracts/zenoh-service-client/v1/schema.zt`. The client exam
+The constants live in `contracts/zenoh-service-client/v2/schema.zt`. The client exam
 (`check-zenoh-profile0.py --slice client-v2`) renders the same text with `zenoh_client_v2_exam.render_bindings`
 and requires the committed `components/proto/src/zenoh_service_client_v2.rs` to equal it byte for byte, so
 this script and the exam cannot disagree about a constant. Run `just zenoh_service_client_v2_gen` to write the
