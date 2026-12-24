@@ -139,7 +139,7 @@ def check_generated_text(text: str, name: str) -> int:
 
 def check_generated() -> int:
     if not GENERATED.is_file():
-        raise WireError(f"{GENERATED.relative_to(ROOT)} does not exist; the wire records have not landed, run `just zenoh_service_client_wire_gen`")
+        raise WireError(f"{GENERATED.relative_to(ROOT)} does not exist; the wire records have not landed, run `just zenoh_service_client_v2_wire_gen`")
     return check_generated_text(read_exact(GENERATED), GENERATED.name)
 
 
@@ -148,16 +148,16 @@ def check_generated() -> int:
 MAGIC = client.PINNED["serviceMagic"]
 VALUES = {
     "ServiceRequest": {
-        "magic": MAGIC, "version": 2, "op": 2, "flags": 0x40, "row": 0x0201, "chunk": 0x0403,
+        "magic": MAGIC, "version": 2, "op": 5, "flags": 0x40, "row": 0x0201, "chunk": 0x0403,
         "sequence": -2, "total": 0x8A0B0C0D, "reserved": bytes(range(0xB0, 0xB8)),
     },
     "ServiceCompletion": {
-        "magic": MAGIC, "version": 2, "op": 3, "item": 1, "status": -4, "row": 0x0102, "chunk": 0x0304,
+        "magic": MAGIC, "version": 2, "op": 4, "item": 1, "status": -4, "row": 0x0102, "chunk": 0x0304,
         "length": 0x00001234, "flags": 3,
     },
     "SampleHeader": {"sequence": 0x1112131415161718, "timestamp": -1000},
     "ServiceLoan": {
-        "magic": MAGIC, "version": 2, "role": 2, "reserved0": bytes([0xD1]), "buffer": 0x2122232425262728,
+        "magic": MAGIC, "version": 2, "role": 1, "reserved0": bytes([0xD1]), "buffer": 0x2122232425262728,
         "lease": 0x3132333435363738, "length": 4096, "reserved": bytes(range(0xE0, 0x100)),
     },
 }
