@@ -1,0 +1,11 @@
+o ::= import "./schema.zt";
+r :: o.Witness = {
+  schema = o.schemaVersion;
+  item = "01a2a8a8-a002-77c9-ad15-0c5ac0c1063a";
+  itemDigest = "83a50cd72562943e03dc7188e0ef321cc935deab13a66a9f795563c6755111b1";
+  mainSha = "fec319cf4676a2d49505a5b78b788a5c32207197";
+  targets = { { target = "zenoh_queries_check"; closureDigest = "496f07e99183ca46441cd11b51777ad3a719eab9836415f59f43a2e2b12bb1fd"; negativeControlsRefused = 113; }; { target = "zenoh_rmw_caller_check"; closureDigest = "10fdf01f063df9f28d76b57354d3aea2bf365908122162ea7bca63e83f99f0e7"; negativeControlsRefused = 99; }; { target = "zenoh_rmw_link_caller_check"; closureDigest = "61b855e75f1449406c86d203ed4f4b658a18a5974791d9c1679ddc0a930ab3df"; negativeControlsRefused = 158; }; { target = "zenoh_rmw_router_decoder_check"; closureDigest = "1537afc4c441d23e7fa84686410f2be83c4cac5c4d45b0285cba907b712b07e5"; negativeControlsRefused = 82; }; { target = "zenoh_rmw_router_forward_check"; closureDigest = "fda31729fe11fcf619f40e32606f74563766085593cc85227d52d4f7fea0c52a"; negativeControlsRefused = 120; }; { target = "zenoh_rmw_service_check"; closureDigest = "01ece3f38143eab65426a04fb8da960278f2529f4794d722d947ec293238ce40"; negativeControlsRefused = 96; }; { target = "zenoh_rmw_service_link_check"; closureDigest = "7a9716db98375de75bc642cd167615dd18e88082ab056711600e724b722df00f"; negativeControlsRefused = 128; }; { target = "zenoh_router_check"; closureDigest = "bf4740ccc530824d7b320df356fd64126ba19d0fb08bb5db39b70fff9e790176"; negativeControlsRefused = 65; }; { target = "zenoh_router_link_check"; closureDigest = "7780c4acff20c3deee6e143e723f33eabb34dea49f969c969cbda08ad866ef21"; negativeControlsRefused = 68; }; { target = "zenoh_session_check"; closureDigest = "e8ed8e33bd516962a820dc21c34a210f5be792001bb2b32d91d3ddb8fafda299"; negativeControlsRefused = 7; }; { target = "zenoh_stock_check"; closureDigest = "aecf06535b9804b7627148a355b05d2cf840f98e3eda5ab66db48616972249fd"; negativeControlsRefused = 158; }; };
+  signer = "ci";
+  observedAt = "2026-12-25T10:35:31Z";
+};
+r
