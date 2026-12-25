@@ -136,21 +136,21 @@ def transcript_mutations() -> list[tuple[str, list[str]]]:
     first, second = KEYS[0][1], KEYS[1][1]
     for path in PATHS:
         for key, right in KEYS:
-            at = _find(good, "stored", path, f" {key} ")[0]
+            at = _find(good, f"{KIND} stored {path} {key} ")[0]
             other = second if right == first else first
             out.append((f"a {path} Put for {key} that names the other key's subscription", _replace(good, at, stored_line(path, key, other))))
-    at = _find(good, "stored full b")[0]
-    out.append(("a full-key Put for b that names the first subscription id for every key", _replace(good, at, stored_line("full", "b", first))))
-    at = _find(good, "stored aliased a")[0]
+    at = _find(good, f"{KIND} stored full a ")[0]
+    out.append(("a full-key Put that names no subscription", _replace(good, at, stored_line("full", "a", 0))))
+    at = _find(good, f"{KIND} stored aliased a ")[0]
     out.append(("an aliased Put that names the position of its subscription", _replace(good, at, stored_line("aliased", "a", 1))))
     out.append(("an aliased Put that names no subscription", _replace(good, at, stored_line("aliased", "a", 0))))
-    out.append(("a stored sample that names the subscription of the alias scope", _replace(good, _find(good, "stored aliased b")[0], stored_line("aliased", "b", 2))))
+    out.append(("a stored sample that names the subscription of the alias scope", _replace(good, _find(good, f"{KIND} stored aliased b ")[0], stored_line("aliased", "b", 2))))
     for path in PATHS:
         at = _find(good, "fragments", path, " a ")[0]
         out.append((f"a {path} Put that arrived whole, in one fragment", _replace(good, at, f"{KIND} fragments {path} a 1")))
         out.append((f"a {path} Put that arrived in no fragment", _replace(good, at, f"{KIND} fragments {path} a 0")))
     swapped = list(good)
-    one, two = _find(good, "stored full a")[0], _find(good, "stored full b")[0]
+    one, two = _find(good, f"{KIND} stored full a ")[0], _find(good, f"{KIND} stored full b ")[0]
     swapped[one], swapped[two] = swapped[two], swapped[one]
     out.append(("the stored samples of the two full-key Puts swapped", swapped))
     for path in PATHS:
