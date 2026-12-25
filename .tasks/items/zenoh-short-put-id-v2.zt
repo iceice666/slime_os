@@ -59,7 +59,7 @@ item :: s.Item = (h.bug "01a2ad6c-58d3-7488-a040-789744a5d8c1" "zenoh-short-put-
         h.agentDefault
         { "client-decoder-takes-a-short-id"; "controls-are-refused"; };
       h.decided "replace-zenoh-short-put-id"
-        "This item replaces `zenoh-short-put-id`, which is cancelled. It carries the same fix and adds what the review of that item found: the four requirements it left out, a `short-id` line that carries the batch the test is fed, and a client-decoder-only encoding claim. The exam holds 57 cases and 120 controls."
+        "This item replaces `zenoh-short-put-id`, which a later PR cancels. It carries the same fix and adds what the review of that item found: the four requirements it left out, a `short-id` line that carries the batch the test is fed, and a client-decoder-only encoding claim. The exam holds 57 cases and 120 controls."
         "the exam grades promises, so the devloop judge refuses a change to it from an item that is already on main, and the merged item is `#planned` with no requirement for the bytes of the short-ID line"
         h.agentDefault
         { "client-decoder-takes-a-short-id"; "controls-are-refused"; };
