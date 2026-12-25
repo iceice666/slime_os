@@ -12,7 +12,8 @@ those lines must be, and nothing here reads the Rust:
   fragments were still to go;
 * that no holder's ring holds the sample before the last fragment has left;
 * which holders the local copies reach, which is the holders with a subscribe row on the key and no others;
-* that the call refuses what `publish` refuses, and refuses a second publication while fragments wait;
+* that the call refuses what `publish` refuses, and refuses a second publication while fragments wait, and that each refusal
+  leaves every ring as it was;
 * that a link that closes with fragments still to send drops the waiting copies.
 
 Like the other judges it is trusted only after it refuses a mutation of an honest transcript.
@@ -80,6 +81,9 @@ def good_lines(fragments: int = DEFAULT_FRAGMENTS, waits: int = DEFAULT_WAITS, c
         f"{KIND} refused while-fragments-wait busy",
         f"{KIND} refused ungranted-key not-granted",
         f"{KIND} refused payload-over-the-cell too-large",
+    ]
+    out += [f"{KIND} held after-refusal {holder} 0 0" for holder in HOLDERS_REACHED]
+    out += [
         f"{KIND} ok the-call-refuses-what-publish-refuses",
         f"{KIND} fragments closed {closed_fragments}",
         f"{KIND} refused link-closed-mid-run link-closed",
@@ -164,6 +168,9 @@ def transcript_mutations() -> list[tuple[str, list[str]]]:
         at = _find(good, f"{KIND} held before-last {holder} ")[0]
         out.append((f"a ring of {holder} that held the sample before the last fragment", _replace(good, at, f"{KIND} held before-last {holder} 1 0")))
         out.append((f"a ring of {holder} that counted a loss before the last fragment", _replace(good, at, f"{KIND} held before-last {holder} 0 1")))
+        refusal = _find(good, f"{KIND} held after-refusal {holder} ")[0]
+        out.append((f"a ring of {holder} that held a sample after a refusal", _replace(good, refusal, f"{KIND} held after-refusal {holder} 1 0")))
+        out.append((f"a ring of {holder} that counted a loss after a refusal", _replace(good, refusal, f"{KIND} held after-refusal {holder} 0 1")))
         after = _find(good, f"{KIND} held after-close {holder} ")[0]
         out.append((f"a ring of {holder} that kept a copy of a publication the link dropped", _replace(good, after, f"{KIND} held after-close {holder} 1 0")))
         out.append((f"a ring of {holder} that counted a loss after the link closed", _replace(good, after, f"{KIND} held after-close {holder} 0 1")))
@@ -229,8 +236,8 @@ def all_controls() -> int:
 
 # What the item fixes, held here as well so the gate stays correct after the item is closed and moved to
 # .tasks/terminal. While the item is open its stored predicates are compared with these. Both are exact.
-PINNED_CASES = 20
-PINNED_CONTROLS = 79
+PINNED_CASES = 22
+PINNED_CONTROLS = 87
 ITEM = ROOT / ".tasks" / "items" / "zenoh-service-send.zt"
 
 

@@ -38,13 +38,13 @@ item :: s.Item = (h.task "01a2ad10-5c3e-7a4f-9b62-3d8e41f07a15" "zenoh-service-s
         "A link that closes with fragments still to send makes `advance` refuse as `link-closed`, and the rings hold no copy of the publication and count no loss."
         { "zenoh_service_send_check"; };
       h.req "controls-are-refused"
-        "The judge refuses 79 corrupted records before it judges the real run. No two of them are the same record, and each differs from the honest transcript."
+        "The judge refuses 87 corrupted records before it judges the real run. No two of them are the same record, and each differs from the honest transcript."
         { "zenoh_service_send_check"; };
     };
     acceptance = {
       h.observedWhere "zenoh_service_send_check" {
-        h.count "casesObserved" 20;
-        h.count "negativeControlsRefused" 79;
+        h.count "casesObserved" 22;
+        h.count "negativeControlsRefused" 87;
       };
     };
   };
