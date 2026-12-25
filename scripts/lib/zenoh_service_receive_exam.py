@@ -9,7 +9,7 @@ nothing here reads the Rust:
 
 * the payload of each Put, which the judge writes from a seed and a length, and the digest each holder must take;
 * which holders a Put reaches, which is the holders with a subscribe row on the key and no others;
-* that each Put really travelled in fragments, and that the second Put was joined over the heap cell of the first;
+* that each Put really travelled in fragments;
 * that a heap which does not cover a stored sample routes nothing;
 * that a publication above the whole-frame size is refused and changes no ring.
 
