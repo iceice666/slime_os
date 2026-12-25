@@ -1,0 +1,11 @@
+o ::= import "./schema.zt";
+r :: o.Witness = {
+  schema = o.schemaVersion;
+  item = "01a2a87a-1e90-77e6-bc10-5f010054c379";
+  itemDigest = "49e800bd5e111dbc5e9bd52df81ffee8e721bd7bb1fb4ce39340d34c296920d1";
+  mainSha = "be885c849e7f526bf3d4ba34262fa508c2ab0b38";
+  targets = { { target = "zenoh_link_v3_reader_check"; closureDigest = "b1b8cbd668d674ad2f4e8043feaa9ad8793532532a23bef82ce5020e1fa31731"; negativeControlsRefused = 41; }; { target = "zenoh_service_four_check"; closureDigest = "0d5dbe3491440eda19ec0a80bdc8e056e4d8f3b56143e2692ea701492a7f8458"; negativeControlsRefused = 68; }; { target = "zenoh_stack_boot_check"; closureDigest = "2a6be9999f4b9832c7fd10a2d5a9db0f8b0f80a94c710d3c431c07e802164504"; negativeControlsRefused = 35; }; { target = "zenoh_stack_compositions_check"; closureDigest = "7a5b0290a2afdd4e150a43e4c341fe2ae1a5f44ce79d102aeacd80c0d892a093"; negativeControlsRefused = 22; }; };
+  signer = "ci";
+  observedAt = "2026-12-25T14:24:18Z";
+};
+r
