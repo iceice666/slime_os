@@ -479,6 +479,12 @@ test_sel4_root:
 link_peer_check:
     python3 scripts/check/check-link-peer.py
 
+# Where the build fetches its own repositories from: the submodules, the pins, the flake input and the SDK
+# scripts name one group, on a host other than github.com, and `deny.toml` allows no Git source.
+[group('quality')]
+repository_urls_check:
+    python3 scripts/check/check-repository-urls.py
+
 [group('quality')]
 ruff:
     ruff check scripts/
