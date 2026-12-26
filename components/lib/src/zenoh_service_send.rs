@@ -220,6 +220,37 @@ fn the_exam() {
     let mut fragments = 0usize;
     let mut waiting = 0usize;
     let mut before_last: Vec<String> = Vec::new();
+    // The first fragment leaves, and one is still to go. `settle` says waiting and leaves the run and the core as they
+    // were, because only `advance` queues a fragment. A `settle` that dropped the run here would free the core with the
+    // publication half sent.
+    if rig.step() > 0 {
+        let looked = rig
+            .over
+            .settle(&mut rig.core, &rig.svc, &mut rig.arena)
+            .expect("settle");
+        assert_eq!(
+            looked,
+            Settled::Waiting,
+            "settle with fragments still to go"
+        );
+        assert!(!rig.over.is_idle(), "settle kept the run");
+        let again = rig
+            .over
+            .publish_large(
+                &mut rig.core,
+                &mut rig.svc,
+                rig.hs,
+                0,
+                KEYS[0],
+                sequence + 100,
+                1000 + sequence + 100,
+                &payload,
+                &mut rig.arena,
+            )
+            .expect_err("the core is still busy with the run");
+        assert_eq!(class(again), "busy", "settle freed the core");
+        fragments += 1;
+    }
     let reached = 'run: {
         for _ in 0..BOUND {
             if rig.step() > 0 {

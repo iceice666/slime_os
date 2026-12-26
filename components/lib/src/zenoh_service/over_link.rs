@@ -17,7 +17,7 @@
 //! An `OverLink` belongs to one core and one link. Parameters are checked and identity is not: a second
 //! link declared with the core's parameters is not told apart from the first. The core carries a marker
 //! that a frame is in flight, so a second `OverLink` over the same core finds the core busy. An `OverLink`
-//! dropped with a frame in flight leaves the core busy, because only `settle` clears the marker.
+//! dropped with a frame in flight leaves the core busy, because only `settle` and `advance` clear the marker.
 
 use super::{Core, Peer, Published, ServiceError};
 use crate::zenoh_link::{ByteLink, Error as LinkError, LinkHandle, LinkOf, Notice};
