@@ -18,6 +18,7 @@ item :: s.Item = (h.task "01a2ae2c-2d30-7619-b9da-c33f44deeea8" "repository-urls
     nonGoals = {
       h.nonGoal "Any pinned revision. Each repository keeps its commit, and only its location changes." h.agentDefault;
       h.nonGoal "Whether each URL can be fetched. The exam reads tracked files only, and a fetch needs a credential." h.agentDefault;
+      h.nonGoal "A new evidence record after a commit that changes only a gitlink. The closure digest covers the files that pin the commit, not the gitlink itself." h.agentDefault;
       h.nonGoal "The repositories of other owners, such as nixpkgs and rust-overlay." h.agentDefault;
       h.nonGoal "The documentation, the CI files, the judge and the SDK checkers. A process change carries them." h.agentDefault;
       h.nonGoal "The releases of the component SDK that are already published. Their records keep the GitHub location." h.agentDefault;
