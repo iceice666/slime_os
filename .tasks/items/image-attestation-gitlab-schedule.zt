@@ -18,7 +18,7 @@ item :: s.Item = (h.task "01a2ae2c-1a3f-75ab-bb82-921ecce4ed33" "image-attestati
     };
     requirements = {
       h.req "one-job-on-the-default-branch"
-        "`.gitlab/ci/image-attestations.yml` at HEAD defines one job, `image_attestations`, and includes only `.gitlab/ci/slime-env.yml`. It has no other top-level key and no YAML merge key. The job extends `.slime-env` and has the one tag `x86_64`. Its one rule is `$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH`. Its timeout is a whole number of hours in the form `2h`."
+        "`.gitlab/ci/image-attestations.yml` at HEAD defines one job, `image_attestations`, and includes only `.gitlab/ci/slime-env.yml`. It has no other top-level key, and no YAML tag, anchor, alias or merge key. The job extends `.slime-env` and has the one tag `x86_64`. Its one rule is `$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH`. Its timeout is a whole number of hours in the form `2h`."
         { "image_attestation_check"; };
       h.req "runs-queue-and-never-cancel"
         "The job names one `resource_group`, which starts with a lowercase letter and holds only lowercase letters, digits and hyphens. It sets `interruptible` to false."

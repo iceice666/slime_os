@@ -187,23 +187,24 @@ def refusal_class(stderr: str) -> str | None:
     return match.group(1) if match else None
 
 
-class _PipelineLoader(yaml.SafeLoader):
-    """Refuses a merge key. An explicit key wins over a merged one here, but a parser that lets a later `<<`
-    win would run a job this module never judged."""
-
-    def flatten_mapping(self, node: yaml.MappingNode) -> None:
-        for key, _ in node.value:
-            if key.tag == "tag:yaml.org,2002:merge":
-                raise yaml.constructor.ConstructorError(None, None, "a merge key", key.start_mark)
-        super().flatten_mapping(node)
+def _is_plain(text: str) -> bool:
+    """Whether the YAML has no tag, anchor, alias or merge key. Parsers resolve these differently, so GitLab
+    could run a job this module never judged."""
+    return not any(
+        isinstance(event, yaml.AliasEvent) or getattr(event, "tag", None) is not None
+        or getattr(event, "anchor", None) is not None or getattr(event, "value", None) == "<<"
+        for event in yaml.parse(text)
+    )
 
 
 def pipeline_findings(text: str) -> list[str]:
     """Findings for the GitLab file whose one job runs the writer."""
     try:
-        document = yaml.load(text, Loader=_PipelineLoader)
+        if not _is_plain(text):
+            return ["the file uses a YAML tag, anchor, alias or merge key"]
+        document = yaml.safe_load(text)
     except yaml.YAMLError as error:
-        return [f"the file is not plain YAML: {error}"]
+        return [f"the file is not YAML: {error}"]
     if not isinstance(document, dict):
         return ["the file is not a mapping"]
     findings = []
@@ -247,7 +248,7 @@ def pipeline_findings(text: str) -> list[str]:
 def _command_findings(text: str) -> list[str]:
     """Findings for the job's one command, which must be exactly one writer invocation: nothing before it, no
     second command, no operator that could skip it or hide its exit status."""
-    # The shell drops only these characters at either end. Any other whitespace becomes part of a word.
+    # The shell drops these at either end. It keeps a Unicode space as part of a word.
     text = text.strip(" \n")
     if LITERAL_COMMAND.fullmatch(text) is None:
         return ["the script is not exactly one command of literal words"]
@@ -477,6 +478,7 @@ def _pipeline_controls() -> Iterator[tuple[str, bool]]:
         "pipeline-output-is-an-option": (command("/tmp/attest", "--check"), "the script's --output"),
         "pipeline-unicode-space": (around("", "\u00a0"), "the script is not exactly one command"),
         "pipeline-unset-variable": (command("/tmp/attest", "$ATTEST_DIR"), "the script is not exactly one command"),
+        "pipeline-appended-closure": (around("", " sel4-call"), "the script attests"),
         "pipeline-split-names": (command("--output /tmp/attest sel4-call", "sel4-call --output /tmp/attest"), "the script splits the closure names"),
         "pipeline-joined-names": (command(" sel4-zenoh", "\\\nsel4-zenoh"), "the script is not exactly one command"),
         "pipeline-extra-option": (command("--remote origin", "--remote origin --force yes"), "the script passes unexpected options"),
@@ -488,14 +490,16 @@ def _pipeline_controls() -> Iterator[tuple[str, bool]]:
         findings = pipeline_findings(variant(change))
         yield label, len(findings) == 1 and findings[0].startswith(wanted)
     yield "pipeline-folded-with-newline", not pipeline_findings(variant(around("", "\n")))
-    # The dumper cannot write a merge key, so these controls append to the text.
-    for label, merge in (
-        ("pipeline-merged-key", "  <<: {interruptible: true}\n"),
-        ("pipeline-merged-job", "<<: {image_attestations: {script: ['true']}}\n"),
+    # The dumper writes none of these forms, so the controls edit the text.
+    for label, old, new in (
+        ("pipeline-merged-key", "  timeout: 2h\n", "  timeout: 2h\n  <<: {interruptible: true}\n"),
+        ("pipeline-merged-job", "include:\n", "<<: {image_attestations: {script: ['true']}}\ninclude:\n"),
+        ("pipeline-tag", "resource_group: image-attestations", "resource_group: !!str {str: a, !!value x: image-attestations}"),
+        ("pipeline-anchor", "timeout: 2h", "timeout: &limit 2h"),
     ):
-        findings = pipeline_findings(HONEST_PIPELINE + merge)
-        yield label, len(findings) == 1 and "a merge key" in findings[0]
-    yield "pipeline-not-yaml", pipeline_findings("on: [\n")[0].startswith("the file is not plain YAML")
+        text = HONEST_PIPELINE.replace(old, new)
+        yield label, text != HONEST_PIPELINE and pipeline_findings(text) == ["the file uses a YAML tag, anchor, alias or merge key"]
+    yield "pipeline-not-yaml", pipeline_findings("on: [\n")[0].startswith("the file is not YAML")
     yield "pipeline-not-a-mapping", pipeline_findings("- a\n") == ["the file is not a mapping"]
 
 
