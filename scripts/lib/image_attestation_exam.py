@@ -187,12 +187,23 @@ def refusal_class(stderr: str) -> str | None:
     return match.group(1) if match else None
 
 
+class _PipelineLoader(yaml.SafeLoader):
+    """Refuses a merge key. An explicit key wins over a merged one here, but a parser that lets a later `<<`
+    win would run a job this module never judged."""
+
+    def flatten_mapping(self, node: yaml.MappingNode) -> None:
+        for key, _ in node.value:
+            if key.tag == "tag:yaml.org,2002:merge":
+                raise yaml.constructor.ConstructorError(None, None, "a merge key", key.start_mark)
+        super().flatten_mapping(node)
+
+
 def pipeline_findings(text: str) -> list[str]:
     """Findings for the GitLab file whose one job runs the writer."""
     try:
-        document = yaml.safe_load(text)
+        document = yaml.load(text, Loader=_PipelineLoader)
     except yaml.YAMLError as error:
-        return [f"the file is not YAML: {error}"]
+        return [f"the file is not plain YAML: {error}"]
     if not isinstance(document, dict):
         return ["the file is not a mapping"]
     findings = []
@@ -236,7 +247,9 @@ def pipeline_findings(text: str) -> list[str]:
 def _command_findings(text: str) -> list[str]:
     """Findings for the job's one command, which must be exactly one writer invocation: nothing before it, no
     second command, no operator that could skip it or hide its exit status."""
-    if LITERAL_COMMAND.fullmatch(text.strip()) is None:
+    # The shell drops only these characters at either end. Any other whitespace becomes part of a word.
+    text = text.strip(" \n")
+    if LITERAL_COMMAND.fullmatch(text) is None:
         return ["the script is not exactly one command of literal words"]
     words = text.split()
     prefix = ["nix", "develop", "--command", "python3", WRITER]
@@ -246,6 +259,7 @@ def _command_findings(text: str) -> list[str]:
     arguments = words[len(prefix):]
     options: dict[str, str] = {}
     names: list[str] = []
+    positions: list[int] = []
     index = 0
     while index < len(arguments):
         word = arguments[index]
@@ -259,6 +273,7 @@ def _command_findings(text: str) -> list[str]:
             index += 2
         else:
             names.append(word)
+            positions.append(index)
             index += 1
     if options.get("--notes-ref") != NOTES_REF:
         findings.append(f"the script's --notes-ref is {options.get('--notes-ref')!r}, not {NOTES_REF}")
@@ -268,7 +283,10 @@ def _command_findings(text: str) -> list[str]:
         findings.append(f"the script's --output is {options.get('--output')!r}, not an absolute path")
     if set(options) - {"--notes-ref", "--remote", "--output"}:
         findings.append(f"the script passes unexpected options {sorted(set(options) - {'--notes-ref', '--remote', '--output'})}")
-    if sorted(names) != list(PIPELINE_CLOSURES) or len(set(names)) != len(names):
+    # The writer's argument parser refuses names on both sides of an option.
+    if positions and positions[-1] - positions[0] >= len(positions):
+        findings.append("the script splits the closure names")
+    if sorted(names) != list(PIPELINE_CLOSURES):
         findings.append(f"the script attests {names}, not {list(PIPELINE_CLOSURES)}")
     return findings
 
@@ -430,6 +448,7 @@ def _pipeline_controls() -> Iterator[tuple[str, bool]]:
         "pipeline-rule-allows-failure": (lambda d: job(d)["rules"][0].update(allow_failure=True), "the job's rules"),
         "pipeline-no-timeout": (lambda d: job(d).pop("timeout"), "the job's timeout"),
         "pipeline-timeout-zero": (lambda d: job(d).update(timeout="0h"), "the job's timeout"),
+        "pipeline-timeout-minutes": (lambda d: job(d).update(timeout="2h30m"), "the job's timeout"),
         "pipeline-timeout-unreadable": (lambda d: job(d).update(timeout="soon"), "the job's timeout"),
         "pipeline-no-group": (lambda d: job(d).pop("resource_group"), "the job's resource_group"),
         "pipeline-variable-group": (lambda d: job(d).update(resource_group="attest-$CI_PIPELINE_ID"), "the job's resource_group"),
@@ -456,7 +475,9 @@ def _pipeline_controls() -> Iterator[tuple[str, bool]]:
         "pipeline-no-output": (command("--output /tmp/attest ", ""), "the script's --output"),
         "pipeline-relative-output": (command("/tmp/attest", "attest"), "the script's --output"),
         "pipeline-output-is-an-option": (command("/tmp/attest", "--check"), "the script's --output"),
+        "pipeline-unicode-space": (around("", "\u00a0"), "the script is not exactly one command"),
         "pipeline-unset-variable": (command("/tmp/attest", "$ATTEST_DIR"), "the script is not exactly one command"),
+        "pipeline-split-names": (command("--output /tmp/attest sel4-call", "sel4-call --output /tmp/attest"), "the script splits the closure names"),
         "pipeline-joined-names": (command(" sel4-zenoh", "\\\nsel4-zenoh"), "the script is not exactly one command"),
         "pipeline-extra-option": (command("--remote origin", "--remote origin --force yes"), "the script passes unexpected options"),
         "pipeline-missing-closure": (command(" sel4-zenoh", ""), "the script attests"),
@@ -467,7 +488,14 @@ def _pipeline_controls() -> Iterator[tuple[str, bool]]:
         findings = pipeline_findings(variant(change))
         yield label, len(findings) == 1 and findings[0].startswith(wanted)
     yield "pipeline-folded-with-newline", not pipeline_findings(variant(around("", "\n")))
-    yield "pipeline-not-yaml", pipeline_findings("on: [\n")[0].startswith("the file is not YAML")
+    # The dumper cannot write a merge key, so these controls append to the text.
+    for label, merge in (
+        ("pipeline-merged-key", "  <<: {interruptible: true}\n"),
+        ("pipeline-merged-job", "<<: {image_attestations: {script: ['true']}}\n"),
+    ):
+        findings = pipeline_findings(HONEST_PIPELINE + merge)
+        yield label, len(findings) == 1 and "a merge key" in findings[0]
+    yield "pipeline-not-yaml", pipeline_findings("on: [\n")[0].startswith("the file is not plain YAML")
     yield "pipeline-not-a-mapping", pipeline_findings("- a\n") == ["the file is not a mapping"]
 
 
