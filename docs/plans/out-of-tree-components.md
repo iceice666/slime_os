@@ -1,7 +1,7 @@
 # Out-of-tree components and compositions
 
 This plan owns the design for moving workload components and their compositions out of this repository. Nothing here is
-implemented, and no work item exists yet. The measurements are from commit `a3fdf34e` on 2026-12-29. Measure again before
+implemented, and no work item exists yet. The counts are from commit `a3fdf34e` on 2026-12-29. Measure again before
 you write a work item from this page.
 
 ## Conclusion
@@ -41,7 +41,8 @@ The move removes about 11 of 89 compositions. It removes more code: about three 
 
 Only the manual `publish-sdk.yml` workflow runs the SDK gates, so no routine CI run reports these failures. An export with
 both failures bypassed built a `console` ELF for `aarch64-sel4-qemu-virt`. That ELF passed the component graph check in
-QEMU. No other target profile was tried.
+QEMU. No other target profile was tried. Both failures and the QEMU boot were observed on 2026-12-29 at commit
+`eb7e519e`.
 
 ### A composition cannot live outside the repository
 
