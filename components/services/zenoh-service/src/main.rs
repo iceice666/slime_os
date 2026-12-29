@@ -25,7 +25,7 @@ use slime_components::zenoh_node::{self as node, Connection, Stream};
 use slime_components::zenoh_profile0::session::{Config, Role};
 use slime_components::zenoh_service::Core;
 use slime_components::zenoh_service::{OverLink, Row};
-use slime_components::zenoh_service_server_v2::{ServerV2, STAGE_BYTES};
+use slime_components::zenoh_service_server_v2::{STAGE_BYTES, ServerV2};
 use slime_proto::network_service as net;
 use slime_proto::zenoh_service_grants_table::Table;
 use slime_proto::zenoh_service_grants_table_wire as grants;
