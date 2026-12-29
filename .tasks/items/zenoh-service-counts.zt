@@ -11,10 +11,9 @@ item :: s.Item = (h.task "01a2e5f1-7a3c-7b92-8d14-6c0a9e3f5b71" "zenoh-service-c
     owns = {
       "contracts/system-image-closure/v2/schema.zt";
       "contracts/system-image-closure/v2/gen_python.zt";
-      "scripts/lib/system_image_closure_contract.py";
-      "scripts/check/check-system-image-scenario.py";
     };
     nonGoals = {
+      h.nonGoal "The generated bindings, `scripts/lib/system_image_closure_contract.py`. It is in the grader set of `system_image_closure_gates_check`, so no implementation PR may carry it (V3), and `owns` omits it. It lands in the contract PR as a grader change that the human approves (V4), beside the schema and the generator: a schema change without it leaves `generate-bindings.py --check system-image-closure` stale and turns that target red until it merges. The red window is one PR." h.agentDefault;
       h.nonGoal "The builder, the knob list and `main.rs`. The contract names the two parameters and the scenario exam judges the vocabulary. The export into a component's build and the constant function are later pull requests, each judged by the exam of this item." h.agentDefault;
       h.nonGoal "A closure source that sets either parameter. None does yet, so no closure identity moves and no closure source is regenerated." h.agentDefault;
       h.nonGoal "`PAGE_ROWS`. The root caps a page of the grants read, and that cap is not a count of the service." h.agentDefault;
@@ -22,13 +21,17 @@ item :: s.Item = (h.task "01a2e5f1-7a3c-7b92-8d14-6c0a9e3f5b71" "zenoh-service-c
     };
     requirements = {
       h.req "the-contract-admits-the-two-counts"
-        "The version 2 closure contract admits five build parameters: `generationNumber`, `fabricLimitOverride`, `fabricQosOverride`, `zenohHolders` and `zenohRows`. The generated bindings name the two new ones as `PARAMETER_ZENOH_HOLDERS` and `PARAMETER_ZENOH_ROWS`. The scenario exam accepts the three names of CP14 or those three and the two counts, and refuses any other set, so it holds before and after the contract change."
-        { "system_image_scenario_check"; };
+        "The version 2 closure contract admits five build parameters: `generationNumber`, `fabricLimitOverride`, `fabricQosOverride`, `zenohHolders` and `zenohRows`. The schema declares both new names and admits them, the generator lists and names them, and the generated bindings carry the five-name tuple and the constants `PARAMETER_ZENOH_HOLDERS` and `PARAMETER_ZENOH_ROWS`. The strict recipe reads 11 declarations and fails on the contract as it was. The scenario exam accepts the three names of CP14 or those three and the two counts, and refuses any other set, so it holds before and after the contract change."
+        { "zenoh_service_counts_check"; "system_image_scenario_check"; };
       h.req "a-malformed-count-is-refused"
         "The builder refuses a `zenohHolders` or `zenohRows` of 0, of a negative number, or that is not a number. It refuses the name itself until it admits the count, and it refuses the value once it does. A builder that accepts one of the four values fails the exam. The exam refuses 12 malformed parameters: the 8 it refused before and these 4."
         { "system_image_scenario_check"; };
     };
     acceptance = {
+      h.observedWhere "zenoh_service_counts_check" {
+        h.count "casesObserved" 11;
+        h.count "negativeControlsRefused" 11;
+      };
       h.observed "system_image_scenario_check";
     };
   };
