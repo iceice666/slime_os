@@ -23,7 +23,7 @@ GENERATOR = "contracts/system-image-closure/v2/gen_python.zt"
 BINDING = "scripts/lib/system_image_closure_contract.py"
 ITEM = ROOT / ".tasks" / "items" / "zenoh-service-counts.zt"
 
-FACTS: tuple[facts.Fact, ...] = (
+SCHEMA_FACTS: tuple[facts.Fact, ...] = (
     ("schema-holders", SCHEMA, r'^parameterZenohHolders :: Text = "zenohHolders";$', 'parameterZenohHolders :: Text = "zenohHolders";'),
     ("schema-rows", SCHEMA, r'^parameterZenohRows :: Text = "zenohRows";$', 'parameterZenohRows :: Text = "zenohRows";'),
     ("schema-admits-holders", SCHEMA, r"^  parameterZenohHolders =;$", "  parameterZenohHolders =;"),
@@ -34,6 +34,9 @@ FACTS: tuple[facts.Fact, ...] = (
      '  text "PARAMETER_ZENOH_HOLDERS" schema.parameterZenohHolders;'),
     ("generator-names-rows", GENERATOR, r'^  text "PARAMETER_ZENOH_ROWS" schema\.parameterZenohRows;$',
      '  text "PARAMETER_ZENOH_ROWS" schema.parameterZenohRows;'),
+)
+# The generated bindings are a grader, so they land in their own planning pull request, under their own item, before the schema.
+BINDING_FACTS: tuple[facts.Fact, ...] = (
     ("binding-tuple", BINDING,
      r'^BUILD_PARAMETERS = \("generationNumber", "fabricLimitOverride", "fabricQosOverride", "zenohHolders", "zenohRows", \)$',
      'BUILD_PARAMETERS = ("generationNumber", "fabricLimitOverride", "fabricQosOverride", "zenohHolders", "zenohRows", )'),
@@ -41,7 +44,11 @@ FACTS: tuple[facts.Fact, ...] = (
     ("binding-rows", BINDING, r'^PARAMETER_ZENOH_ROWS = "zenohRows"$', 'PARAMETER_ZENOH_ROWS = "zenohRows"'),
 )
 
+# `zenoh_service_counts_check` judges the schema and its generator, and `zenoh_service_counts_binding_check` judges the generated
+# binding, which is a grader and so lands in its own pull request. Each is strict: it fails on the files as they were.
+FACTS: tuple[facts.Fact, ...] = SCHEMA_FACTS
 CASES = len(FACTS)
+BINDING_CASES = len(BINDING_FACTS)
 
 
 class CountsError(Exception):
@@ -55,17 +62,17 @@ def read_file(path: str) -> str:
         raise CountsError(f"{path} cannot be read: {error}") from error
 
 
-def check_facts(read=read_file) -> int:
+def check_facts(read=read_file, which: tuple[facts.Fact, ...] = FACTS) -> int:
     try:
-        return facts.check(FACTS, read)
+        return facts.check(which, read)
     except facts.FactsError as error:
         raise CountsError(str(error)) from error
 
 
-def controls() -> int:
+def controls(which: tuple[facts.Fact, ...] = FACTS) -> int:
     """Each declaration removed in turn is refused by name."""
     try:
-        return facts.controls(FACTS)
+        return facts.controls(which)
     except facts.FactsError as error:
         raise CountsError(str(error)) from error
 
