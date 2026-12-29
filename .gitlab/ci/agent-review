@@ -38,6 +38,7 @@ VERSION = "2.1.355"
 SHA256 = "74c5538dddbdbacc701f55ada9b49f5b28790929678fcefe7e2e0c0331e48eb2"
 BINARY = f"https://downloads.claude.ai/claude-code-releases/{VERSION}/linux-x64/claude"
 REVIEW_SECONDS = 40 * 60
+NOBODY = 65534
 
 VERDICT = re.compile(r"Agent review of ([0-9a-f]{40}): (?:(\d+) blocking, (\d+) non-blocking|failed)\.")
 ASK = "@claude review"
@@ -176,7 +177,7 @@ def new_lines(diff: str) -> dict[str, tuple[str, dict[int, int | None]]]:
     """Each new path's old path, and its lines in the diff: new line -> old line, or None for an added line."""
     files: dict[str, tuple[str, dict[int, int | None]]] = {}
     old_path, lines, old, new, left = "", {}, 0, 0, (0, 0)
-    for text in diff.splitlines():
+    for text in diff.split("\n"):  # splitlines() also splits at a form feed
         if left == (0, 0):
             if text.startswith("--- "):
                 old_path = text[4:].removeprefix("a/")
@@ -196,9 +197,15 @@ def new_lines(diff: str) -> dict[str, tuple[str, dict[int, int | None]]]:
 
 
 def run_agent(binary: Path, rules: Path, data: Path, prompt: str) -> dict:
-    """The structured result. The agent's environment holds its own credential and no other."""
+    """The structured result. The agent's environment holds its own credential and no other.
+
+    The agent runs as another user than this script. `/proc` shows the
+    environment of a process, with its tokens, to every process of its user."""
     home = data.parent / "home"
     home.mkdir()
+    os.chown(home, NOBODY, NOBODY)
+    for directory in (data.parent, data.parent.parent):
+        directory.chmod(0o755)  # tempfile gives a directory to its owner only
     command = [
         str(binary), "-p", "--restricted", "--strict-mcp-config", "--tools", "Read,Glob,Grep",
         "--add-dir", str(data), "--model", MODEL, "--no-session-persistence",
@@ -209,7 +216,7 @@ def run_agent(binary: Path, rules: Path, data: Path, prompt: str) -> dict:
         "DISABLE_AUTOUPDATER": "1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", AGENT: os.environ[AGENT],
     }  # fmt: skip
     try:
-        ran = subprocess.run(command, cwd=rules, env=env, input=prompt, capture_output=True, text=True, timeout=REVIEW_SECONDS)
+        ran = subprocess.run(command, cwd=rules, env=env, input=prompt, capture_output=True, text=True, timeout=REVIEW_SECONDS, user=NOBODY, group=NOBODY, extra_groups=[])
     except subprocess.TimeoutExpired:
         raise ReviewError(f"the agent did not finish in {REVIEW_SECONDS} s") from None
     try:
@@ -382,7 +389,7 @@ class Reviewer:
             return
         # The parent pipeline's own jobs: a merge request can name a job of the child `judge`.
         for job in self.gitlab.pages(f"/pipelines/{pipeline['id']}/jobs"):
-            if job["name"] == "judge" and job["status"] == "failed" and when(job["started_at"]) < max(counted):
+            if job["name"] == "judge" and job["status"] == "failed" and (not job["started_at"] or when(job["started_at"]) < max(counted)):
                 self.write(f"/jobs/{job['id']}/retry")
                 print(f"!{iid}: started the judge again")
 
