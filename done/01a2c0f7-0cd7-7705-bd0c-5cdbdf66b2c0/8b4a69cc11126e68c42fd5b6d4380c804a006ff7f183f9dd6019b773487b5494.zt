@@ -1,0 +1,11 @@
+o ::= import "./schema.zt";
+r :: o.Witness = {
+  schema = o.schemaVersion;
+  item = "01a2c0f7-0cd7-7705-bd0c-5cdbdf66b2c0";
+  itemDigest = "8b4a69cc11126e68c42fd5b6d4380c804a006ff7f183f9dd6019b773487b5494";
+  mainSha = "48580f145842081a6f5190e3f84b86fa3ea422f8";
+  targets = { { target = "zenoh_close_full_check"; closureDigest = "f38f75746c8f08a91ff4a350e15516c956b10b675a99c3c09835ed2031570c2f"; negativeControlsRefused = 135; }; };
+  signer = "ci";
+  observedAt = "2026-12-29T22:38:33Z";
+};
+r

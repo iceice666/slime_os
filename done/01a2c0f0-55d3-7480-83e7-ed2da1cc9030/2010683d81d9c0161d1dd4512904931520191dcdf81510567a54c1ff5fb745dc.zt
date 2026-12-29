@@ -1,0 +1,11 @@
+o ::= import "./schema.zt";
+r :: o.Witness = {
+  schema = o.schemaVersion;
+  item = "01a2c0f0-55d3-7480-83e7-ed2da1cc9030";
+  itemDigest = "2010683d81d9c0161d1dd4512904931520191dcdf81510567a54c1ff5fb745dc";
+  mainSha = "48580f145842081a6f5190e3f84b86fa3ea422f8";
+  targets = { { target = "sel4_boot_layout_check"; closureDigest = "cea28649d51a325bdb8346ada37a860018b3af17a01074fcf5edfc5077a71396"; negativeControlsRefused = -1; }; };
+  signer = "ci";
+  observedAt = "2026-12-29T22:38:35Z";
+};
+r
