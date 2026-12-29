@@ -241,6 +241,7 @@ fn reply(answer: &Answer, control: u32) {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn serve<'k>(
     core: &mut Holders<'k>,
     arena: &mut [u8],
