@@ -370,9 +370,11 @@ go makes `advance` refuse as `link-closed`, drops the waiting copies, and frees 
 `publish`, so it refuses a payload above the frame and never reaches `publish_large`. Its loop pumps the link and calls
 `settle` up to `PUMP_BOUND` times, 8, and `settle` queues no fragment, so a call of `publish_large` followed by that loop
 would send the first fragment and no other. A caller needs `advance` in the loop, and a round sends one fragment at most,
-so a publication needs at least one round for each of its fragments. The service component still builds a link of
-whole-frame samples, so no booted composition uses this path. `just zenoh_service_receive_check` and `just zenoh_service_send_check` judge it
-on the host.
+so a publication needs at least one round for each of its fragments. The service component does not run `Server`: it builds
+a heap link and answers every request with `ServerV2`, which pumps with the heap, calls `publish_large` for a payload above
+the frame and `advance` for each later fragment. The four booted compositions declare 12-byte samples, so no boot of them
+sends a sample above one frame. Their peer, `zenoh-peer`, declares a subscriber and publishes nothing, so no boot has
+shown a Put from the peer, fragmented or not, reach a holder through `drain_notices_with`. `just zenoh_service_receive_check` and `just zenoh_service_send_check` judge the core's paths on the host.
 
 The core holds no payload bytes. A ring slot holds a sample's length and where its cell starts, and the bytes
 live in an arena that the caller lends on each call that stores or reads a sample. A cell is as long as the
