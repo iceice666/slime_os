@@ -1,0 +1,11 @@
+o ::= import "./schema.zt";
+r :: o.Witness = {
+  schema = o.schemaVersion;
+  item = "01a2d9c0-3b7e-7f14-a5c2-8d6e1f0b9a42";
+  itemDigest = "d6f89cd038d2a9e90eda894d97fadfd878316aea4bd5f66d5e20bdb8b30d31a5";
+  mainSha = "36ac93fe60d3740a1fc499c2ef5e82be0451b4fe";
+  targets = { { target = "zenoh_link_v3_reader_check"; closureDigest = "51e35b9d36d93d3b1e711015e0544ad30d1ed7c6361d0e3b4b96bdafb7397073"; negativeControlsRefused = 82; }; { target = "zenoh_service_booted_check"; closureDigest = "6f0eda6fc99ad08d077570ade1e9f0e8ae74aeb2a41cb7fdbaa1f5f512b7252a"; negativeControlsRefused = 70; }; { target = "zenoh_service_four_check"; closureDigest = "34ea49aa5c7ef5059b2a28a92fcacf4cd2a4a209c13208dc0642b5de6fbbb7f1"; negativeControlsRefused = 68; }; { target = "zenoh_service_heap_wiring_check"; closureDigest = "3862f160437c05d2c92f9155b1d28a928703159825dfa3692ec639a4c1a5ab4c"; negativeControlsRefused = 20; }; { target = "zenoh_service_stack_check"; closureDigest = "372a80b8dff7422cc67079d35d8ba7e0cfdd3c9847e067bfc373208cf573c9e7"; negativeControlsRefused = 163; }; { target = "zenoh_stack_boot_check"; closureDigest = "82f8e5965ebccdff963b644b1c264a49d186db8e8cb7108d33a973db6075766f"; negativeControlsRefused = 35; }; };
+  signer = "ci";
+  observedAt = "2026-12-29T14:20:13Z";
+};
+r
