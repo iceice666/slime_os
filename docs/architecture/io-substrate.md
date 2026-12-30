@@ -411,9 +411,14 @@ A served READ(10) fails in one of three ways:
 Each failure gets a device error. The driver then marks the ring dead,
 settles every outstanding request, and signals the client's completion and
 state notifications. Last, it halts the controller and fails. The death of the
-client takes the same path. A failure in the storage stage, before the driver
-serves, stops the driver with `[xhci-driver] fail:`, as in the mass storage
-stage. The driver recovers no failed command.
+client takes the same path. The driver recovers no failed command.
+
+Two failures do not take that path. The driver exits with `[xhci-driver] fail:`,
+answers no request and does not halt the controller:
+
+- a transfer event of a served READ(10) never arrives;
+- the storage stage fails before the driver serves.
+
 It serves one ring, one client and one logical unit, with one request on the
 device at a time, and it sends no WRITE or FLUSH.
 
