@@ -86,6 +86,7 @@ zenoh_grants_check = 10
 zenoh_links_check = 127
 zenoh_service_booted_check = 118
 zenoh_service_check = 128
+zenoh_service_chunks_check = 150
 zenoh_service_client_abort_check = 3
 zenoh_service_client_check = 0
 zenoh_service_client_io_check = 4
