@@ -39,7 +39,7 @@ SUBSCRIBER = "beta"
 FACTS: tuple[facts.Fact, ...] = (
     ("spec-name", SPEC, rf'^\s*name = "{SYSTEM}";$', f'  name = "{SYSTEM}";'),
     ("spec-generation", SPEC, rf"^\s*generation = {GENERATION};$", f"  generation = {GENERATION};"),
-    ("spec-limits", SPEC, r"\bzenohLimits = \{ holders = 2; ringSlots = 4; sampleBytes = 8176; keyBytes = 129; localSubscriptions = 3; stackBytes = \d+; \}",
+    ("spec-limits", SPEC, r"\bzenohLimits = \{ holders = 2; ringSlots = 4; sampleBytes = 8176; keyBytes = 129; localSubscriptions = 3; stackBytes = 65536; \}",
      '    { name = "zenoh-service"; zenohLimits = { holders = 2; ringSlots = 4; sampleBytes = 8176; keyBytes = 129; localSubscriptions = 3; stackBytes = 65536; }; };'),
     ("spec-publisher", SPEC, r'\bname = "alpha"; executable = "zenoh-chunks-publisher";', '    { name = "alpha"; executable = "zenoh-chunks-publisher"; };'),
     ("spec-subscriber", SPEC, r'\bname = "beta"; executable = "zenoh-chunks-subscriber";', '    { name = "beta"; executable = "zenoh-chunks-subscriber"; };'),
@@ -197,7 +197,10 @@ def _service(service: list[str]) -> tuple[int, int]:
     _need(sorted(detached) == ["alpha", "beta"], f"{arm.SERVICE}: holders detached {detached}")
     last_attach = max(i for i, line in enumerate(service) if arm.ATTACHED.fullmatch(line))
     _need(last_attach < first[arm.PUBLISHED], f"{arm.SERVICE}: the publication comes before every holder attached")
-    _need(all(not arm.DETACHED.fullmatch(line) for line in service[: first[arm.DELIVERED] + 1]), f"{arm.SERVICE}: a holder detached before the sample was delivered")
+    # `beta` detaches after it took the sample, so the delivery to it comes first. `alpha` detaches in a task of its own, and no
+    # requirement orders its detach against the delivery.
+    beta_detached = next(i for i, line in enumerate(service) if line == f"[{arm.SERVICE}] holder detached holder=beta")
+    _need(first[arm.DELIVERED] < beta_detached, f"{arm.SERVICE}: beta detached before the sample was delivered to it")
     return 1, 0
 
 
@@ -257,7 +260,9 @@ def mutations() -> list[tuple[str, list[str]]]:
         ("a publication line for the first chunk", with_line(f"[{arm.SERVICE}] published", before, f"[{arm.SERVICE}] published holder=alpha row=0 sequence={SEQUENCE} reached=0 peer=none")),
         ("a second delivery line, as the second chunk of a take", with_line(f"[{arm.SERVICE}] delivered", after, good[6])),
         ("a refusal in a run that has none", with_line(f"[{arm.SERVICE}] delivered", after, f"[{arm.SERVICE}] denial class=not-granted holder=beta refused=1")),
-        ("a holder that detached before the sample was delivered", moved(f"[{arm.SERVICE}] holder detached holder=alpha", before, f"[{arm.SERVICE}] published")),
+        ("the subscriber detached before the sample was delivered to it", moved(f"[{arm.SERVICE}] holder detached holder=beta", before, f"[{arm.SERVICE}] delivered")),
+        ("a holder attached twice, with both holders still named", [*good[:3], good[1], *good[3:]]),
+        ("the delivery before the publication", moved(f"[{arm.SERVICE}] delivered", before, f"[{arm.SERVICE}] published")),
         ("a publication before every holder attached", moved(f"[{arm.SERVICE}] published", before, f"[{arm.SERVICE}] holder attached holder=beta")),
         ("a peer line the exam does not list", [*good[:5], f"[{PEER}] resumed", *good[5:]]),
         ("the peer's declaration before its session opens", [*good[:3], good[4], good[3], *good[5:]]),
