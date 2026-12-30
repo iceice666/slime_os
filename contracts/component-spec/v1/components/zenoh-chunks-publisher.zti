@@ -1,0 +1,50 @@
+{
+  formatVersion = 1;
+  name = "zenoh-chunks-publisher";
+  componentType = "application";
+  version = "1.0.0";
+  owner = "root";
+  purpose = "Attaches to the Zenoh service, publishes one sample of 8176 bytes in two chunks, prints its length and SHA-256, then detaches.";
+  implementation = {
+    provider = "workspace";
+    binary = "zenoh-chunks-publisher";
+    contentHash = "";
+  };
+  provides = [];
+  requires = [ "endpoint"; ];
+  interfaces = [];
+  dependencies = [ "zenoh-service"; ];
+  communication = { semantic = "none"; qos = []; };
+  configuration = [];
+  lifecycle = [ "Initialize"; "Start"; "Running"; "Error"; ];
+  runtime = {
+    executionEnvironment = "aarch64-sel4-qemu-virt";
+    resource = {
+      stackBytes = 16384;
+      spawnBudget = 0;
+      extraThreads = 0;
+      bufferBytePages = 0;
+      bufferCount = 0;
+      mappingCount = 2;
+      loanCount = 2;
+      privatePageQuota = 0;
+    };
+    devices = [];
+  };
+  health = "required";
+  lifetime = "bounded";
+  compatibility = {
+    platform = "aarch64-sel4-qemu-virt";
+    interface = "contracts/interface-schema/v1";
+    dependency = "exact";
+    resource = "atMost";
+    runtime = "exact";
+    qos = "none";
+  };
+  test = {
+    testCondition = "the zenoh_service_chunks_check gate boots the sel4-zenoh-service-chunks composition";
+    expectedResult = "the publisher is told the sample reached the subscriber holder and the peer, and then detaches";
+    passFailCriteria = "zenoh profile 0 service-chunks check";
+    requiredTestEnvironment = "zenoh_service_chunks_check";
+  };
+}

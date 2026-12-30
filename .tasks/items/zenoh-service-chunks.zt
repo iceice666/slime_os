@@ -5,6 +5,7 @@ item :: s.Item = (h.task "01a2c57e-7961-716a-9739-e4a2f47b7820" "zenoh-service-c
   "A booted Zenoh service moves one sample of 8176 bytes in two chunks between a publisher holder, a subscriber holder and a peer"
   "The Zenoh service serves a sample of up to 8176 bytes in two chunks, and its server, its heap link and its holder adapter each have a host test. No boot shows it. Every booted holder uses the version 1 adapter and moves 12 bytes, and the one peer of the compositions is a fixed link that cannot join fragments. This item adds a composition with a publisher holder and a subscriber holder on the version 2 adapter and a peer on a heap link. A boot of it moves one sample of 8176 bytes, and the publisher, the subscriber and the peer each print the length and the SHA-256 of the bytes they saw. The service prints one publication and one delivery for the sample, and prints neither for the first chunk of a publication or the second chunk of a take.")
   with {
+    intent = #active;
     depends = { "01a2a33a-b30e-74a2-9cb0-b69f494a5d61"; "01a2a6d1-fcd7-715b-bc13-1f34656027ab"; "01a2a755-2aa2-7770-b092-59d0028f268a"; "01a2bb49-6a25-737a-bb9b-819dc42a7fda"; };
     owns = {
       "components/applications/zenoh-chunks-publisher/**";
