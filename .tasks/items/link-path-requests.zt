@@ -1,0 +1,61 @@
+s ::= import "./schema.zt";
+h ::= import "./helpers.zt";
+
+item :: s.Item = (h.task "01a2c497-1a3f-7463-9268-0a73514d84c7" "link-path-requests" "planes-mechanism"
+  "The network path makes fewer clock requests, signals and table lookups for each frame"
+  "network-service arms and cancels a root timer on each wait, and a client does so on each request. In 8 `sel4-io-tcp-buffers` boots on main, the root answered 8902 to 12250 clock requests for about 5300 frames. The driver signals network-service for each completed frame, and the root scans the service bindings on each request. Each queue operation decodes the whole queue header again. A draft that reuses DMA mappings alone stays above 3 times the transmit time of Linux.")
+  with {
+    intent = #planned;
+    depends = { "01a2c290-df95-733c-8a0c-4ada86a350ba"; };
+    owns = {
+      "boot-contracts/src/generation.rs";
+      "boot-contracts/src/network_application.rs";
+      "components/lib/src/network_io.rs";
+      "components/lib/src/virtio_mmio.rs";
+      "components/proto/src/io_queue_ring.rs";
+      "components/services/network-service/src/link.rs";
+      "components/services/network-service/src/main.rs";
+      "components/services/virtio-net-driver/src/main.rs";
+      "slime-root/src/graph_runtime/services.rs";
+    };
+    nonGoals = {
+      h.nonGoal "A bound on throughput, on latency or on the ratio to Linux. The author measures that ratio by hand after the implementation lands, and no gate judges it." (h.acceptedDefault "The author's question of 2026-12-30 on the exit condition of this item");
+      h.nonGoal "The number of completion signals and device notifications, and the cost of one table lookup or queue operation. This item changes them, and the exam does not see them." (h.acceptedDefault "The author's question of 2026-12-30 on the exit condition of this item");
+      h.nonGoal "The caller of each clock request. The root's counts name no caller, so the exam holds the total of the boot." h.agentDefault;
+      h.nonGoal "A clock request that the root refuses before its clock service, for an undeclared service or a malformed length. No clock counter holds it." h.agentDefault;
+      h.nonGoal "The root's clock accounting. This item does not change `clock_requests.rs`, `diagnostic_once.rs` or the calls that `services.rs` makes to them." h.agentDefault;
+      h.nonGoal "A physical machine. Every count comes from QEMU arm-virt." h.agentDefault;
+    };
+    requirements = {
+      h.req "clock-requests-bounded-by-frames"
+        "In one `sel4-io-tcp-buffers` boot, the printed `SLIME_CLOCK served` and `SLIME_CLOCK refused` lines plus their two repeat counts total at most 5 for each 4 frames that the scripted peer receives or sends. In the same boot the peer receives at least 2048 frames and sends at least 2048."
+        { "link_requests_check"; };
+      h.req "boot-passes-the-shared-judges"
+        "The same boot passes the marker chains and failure markers of the tcp-buffers arm. It also passes the root-diagnostics judge."
+        { "link_requests_check"; };
+      h.req "request-controls-refused"
+        "The judge refuses 6 altered copies of the accepted boot's evidence, each for the reason its control names."
+        { "link_requests_check"; };
+      h.req "undeclared-service-still-refused"
+        "In the `sel4-clock-authority` boot, the root still refuses labels 45, 47 and 48 of `clock-denied` as undeclared."
+        { "clock_authority_check"; };
+    };
+    acceptance = {
+      h.observedWhere "link_requests_check" { h.atLeast "negativeControlsRefused" 6; };
+      h.observed "clock_authority_check";
+    };
+    decisions = {
+      h.decided "bound-of-five-for-four-frames"
+        "The bound is 5 clock requests for each 4 frames, both directions together."
+        "a timer fires in wall-clock time, so the count grows on a slow host; 12 draft boots, 9 of them on a shared core, stayed at or below 0.91 for each frame, and no boot on main fell below 1.68"
+        h.agentDefault
+        { "clock-requests-bounded-by-frames"; };
+      h.decided "one-item-for-the-remaining-costs"
+        "One item covers the timers, the signals and notifications, and the lookups in the root, network-service and the io-queue ring."
+        "with a 2 KiB send buffer, one comparison of 5 rounds measured 2.76 times the transmit time of Linux for the draft with all three, 3.38 without the lookups, and 3.58 without the signals and notifications"
+        (h.acceptedDefault "The author's question of 2026-12-30 on the exit condition of this item")
+        { "clock-requests-bounded-by-frames"; };
+    };
+  };
+
+item
