@@ -97,6 +97,7 @@ import zenoh_exchange  # noqa: E402
 import zenoh_service_arm  # noqa: E402
 import zenoh_rmw_arm  # noqa: E402
 import zenoh_router_boot_exam  # noqa: E402
+import zenoh_router_pair_boot_exam  # noqa: E402
 import zenoh_listener_peer  # noqa: E402
 from sel4_gate_markers import match_marker_contract  # noqa: E402
 from sel4_plane import run_plane  # noqa: E402
@@ -774,8 +775,24 @@ ZENOH_ROUTER_BOOT_CHAINS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("zenoh-router-boot success", (rf"SLIME_GRAPH HEALTHY generation={zenoh_router_boot_exam.GENERATION} required=\d+ live=0 completed=\d+ failed=0",)),
 )
 
+# The pair node, the server and the caller are tasks of their own, so the gate orders each component's markers against its own only. The
+# judge `zenoh_router_pair_boot_exam.judge` holds the order of the lines of each component and the sum the caller read.
+ZENOH_ROUTER_PAIR_BOOT_CHAINS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("zenoh-router-pair-boot admission", (rf"SLIME_ROOT generation admitted number={zenoh_router_pair_boot_exam.GENERATION} executables=\d+ instances=\d+ grants=\d+ ",)),
+    ("zenoh-router-pair-boot pair", tuple(
+        rf"\[{zenoh_router_pair_boot_exam.PAIR}\] {line}" for line in ("role router", "server connected", "caller connected", "call forwarded", "call answered", "session closed")
+    )),
+    ("zenoh-router-pair-boot server", tuple(
+        rf"\[{zenoh_router_pair_boot_exam.SERVER}\] {line}" for line in ("role client", "service declared", "call served", "session closed")
+    )),
+    ("zenoh-router-pair-boot caller", tuple(
+        rf"\[{zenoh_router_pair_boot_exam.CALLER}\] {line}" for line in ("role client", "session open", "call sent", f"reply sum={zenoh_router_pair_boot_exam.SUM}", "session closing", "session closed")
+    )),
+    ("zenoh-router-pair-boot success", (rf"SLIME_GRAPH HEALTHY generation={zenoh_router_pair_boot_exam.GENERATION} required=\d+ live=0 completed=\d+ failed=0",)),
+)
+
 # Every arm participates in the shared missing/reordered/failure controls.
-CHAINS = AUTHORITY_CHAINS + TCP_CHAINS + LOCAL_CHAINS + LIFETIME_CHAINS + SERVICE_FAULT_CHAINS + DRIVER_RESET_CHAINS + HTTP_CHAINS + IMPAIRMENT_CHAINS + LISTENER_CHAINS + OPTIONS_CHAINS + BUFFERS_CHAINS + NET_CHAINS + ZENOH_CHAINS + ZENOH_SERVICE_CHAINS + ZENOH_RMW_CHAINS + ZENOH_ROUTER_BOOT_CHAINS
+CHAINS = AUTHORITY_CHAINS + TCP_CHAINS + LOCAL_CHAINS + LIFETIME_CHAINS + SERVICE_FAULT_CHAINS + DRIVER_RESET_CHAINS + HTTP_CHAINS + IMPAIRMENT_CHAINS + LISTENER_CHAINS + OPTIONS_CHAINS + BUFFERS_CHAINS + NET_CHAINS + ZENOH_CHAINS + ZENOH_SERVICE_CHAINS + ZENOH_RMW_CHAINS + ZENOH_ROUTER_BOOT_CHAINS + ZENOH_ROUTER_PAIR_BOOT_CHAINS
 FAILURE_MARKERS: tuple[str, ...] = (
     r"SLIME_ROOT FATAL",
     r"SLIME_GRAPH FAIL",
@@ -796,6 +813,9 @@ FAILURE_MARKERS: tuple[str, ...] = (
     r"\[zenoh-rmw-peer\] fail: ",
     rf"\[{zenoh_router_boot_exam.ROUTER}\] fail: ",
     rf"\[{zenoh_router_boot_exam.CLIENT}\] fail: ",
+    rf"\[{zenoh_router_pair_boot_exam.PAIR}\] fail: ",
+    rf"\[{zenoh_router_pair_boot_exam.SERVER}\] fail: ",
+    rf"\[{zenoh_router_pair_boot_exam.CALLER}\] fail: ",
     r"\[rpi5-ros2-demo\] failure class=",
     r"\[io-network-lifetime-probe\] fail: ",
     r"\[virtio-net-driver\] fail: ",
@@ -1617,6 +1637,52 @@ def run_zenoh_service_fault_arm(transcript_path: Path | None) -> None:
     print("[zenoh-service-fault] chains matched")
 
 
+ZENOH_SERVICE_CHUNKS_CLOSURE = "sel4-zenoh-service-chunks"
+ZENOH_SERVICE_CHUNKS_CHAINS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("zenoh-service-chunks admission", (r"SLIME_ROOT generation admitted number=183 executables=\d+ instances=\d+ grants=\d+ ",)),
+    ("zenoh-service-chunks grants", (
+        r"\[zenoh-service\] grants rows=2 holders=2",
+        r"\[zenoh-service\] holder attached holder=[a-z-]+ rows=1",
+        r"\[zenoh-service\] holder attached holder=[a-z-]+ rows=1",
+    )),
+    # The component lines are each a chain of one marker, which the gate requires and orders against nothing: the peer, the
+    # publisher and the subscriber are tasks of their own. `zenoh_service_chunks_exam` holds what each line says.
+    ("zenoh-service-chunks publisher", (r"\[alpha\] published sequence=7 len=8176 sha256=[0-9a-f]{64} reached=1 peer=sent",)),
+    ("zenoh-service-chunks subscriber", (r"\[beta\] took sequence=7 len=8176 sha256=[0-9a-f]{64}",)),
+    ("zenoh-service-chunks peer", (r"\[zenoh-chunks-peer\] received sequence=7 len=8176 sha256=[0-9a-f]{64}",)),
+    ("zenoh-service-chunks service", (
+        r"\[zenoh-service\] published holder=alpha row=0 sequence=7 reached=1 peer=sent",
+        r"\[zenoh-service\] delivered holder=beta row=0 sequence=7",
+    )),
+    ("zenoh-service-chunks success", (
+        r"\[zenoh-service\] holder detached holder=[a-z-]+",
+        r"SLIME_GRAPH HEALTHY generation=183 required=\d+ live=0 completed=\d+ failed=0",
+    )),
+)
+
+
+def run_zenoh_service_chunks_arm(transcript_path: Path | None) -> None:
+    """Boot the Zenoh service with a publisher, a subscriber and a peer on a heap link, and print what they said.
+
+    One sample of 8176 bytes moves in two chunks. The chains hold that each component printed its line, and `zenoh_service_chunks_exam`
+    holds what the lines say: the length and SHA-256 of the sample, read by the three components, and the service's one
+    publication and one delivery for it.
+    """
+    fixture = COMPOSITIONS / f"{ZENOH_SERVICE_CHUNKS_CLOSURE}.zti"
+    if not fixture.is_file():
+        fail(f"{fixture.relative_to(ROOT)} does not exist; the {ZENOH_SERVICE_CHUNKS_CLOSURE} composition has not landed")
+    image = build_image(ZENOH_SERVICE_CHUNKS_CLOSURE)
+    terminal = re.compile(ZENOH_SERVICE_CHUNKS_CHAINS[-1][1][-1] + "|" + "|".join(FAILURE_MARKERS))
+    transcript = run_plane(image=image, timeout=TIMEOUT, terminal_condition=terminal, fail=fail, pins_path=PINS)
+    if transcript_path is not None:
+        transcript_path.write_text(transcript, encoding="utf-8")
+    try:
+        match_marker_contract(transcript, ZENOH_SERVICE_CHUNKS_CHAINS, FAILURE_MARKERS, fail)
+    except SystemExit:
+        print(transcript)
+        raise
+
+
 ZENOH_SERVICE_HOSTILE_CLOSURE = "sel4-zenoh-service-hostile"
 ZENOH_SERVICE_HOSTILE_CHAINS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("zenoh-service-hostile admission", (r"SLIME_ROOT generation admitted number=179 executables=\d+ instances=\d+ grants=\d+ ",)),
@@ -1719,6 +1785,42 @@ def run_zenoh_router_boot_arm(transcript_path: Path | None) -> None:
         print(transcript)
         fail(str(error))
     print(f"[zenoh-router-boot] lines={accepted} controls-refused={controls}")
+    devloop_observations.record(casesObserved=accepted, negativeControlsRefused=controls)
+
+
+def run_zenoh_router_pair_boot_arm(transcript_path: Path | None) -> None:
+    """Boot a router pair node, a serving client and a calling client over the network service's loopback and judge what they printed.
+
+    The composition must exist before QEMU starts. The gate orders each component's markers against its own chain, and the judge then
+    holds each line to what it claims: the roles, both sessions open, the router forwarding the call, the server serving it and the
+    caller reading the sum of the two integers it sent. The exchange crosses the loopback backend, so this observes the components and
+    not the stack's wire.
+    """
+    exam = zenoh_router_pair_boot_exam
+    fixture = COMPOSITIONS / f"{exam.SYSTEM}.zti"
+    if not fixture.is_file():
+        fail(f"{fixture.relative_to(ROOT)} does not exist; the {exam.SYSTEM} composition has not landed")
+    try:
+        controls = exam.controls()
+    except exam.RouterPairBootError as error:
+        fail(str(error))
+    image = build_image(zenoh_router_pair_boot_exam.CLOSURE)
+    terminal = re.compile(ZENOH_ROUTER_PAIR_BOOT_CHAINS[-1][1][-1] + "|" + "|".join(FAILURE_MARKERS))
+    transcript = run_plane(image=image, timeout=TIMEOUT, terminal_condition=terminal, fail=fail, pins_path=PINS)
+    if transcript_path is not None:
+        transcript_path.write_text(transcript, encoding="utf-8")
+    try:
+        match_marker_contract(transcript, ZENOH_ROUTER_PAIR_BOOT_CHAINS, FAILURE_MARKERS, fail)
+    except SystemExit:
+        print(transcript)
+        raise
+    lines = [line.strip() for line in transcript.splitlines() if line.strip().startswith(tuple(f"[{name}] " for name in exam.COMPONENTS))]
+    try:
+        accepted = exam.judge(lines)
+    except exam.RouterPairBootError as error:
+        print(transcript)
+        fail(str(error))
+    print(f"[zenoh-router-pair-boot] lines={accepted} controls-refused={controls}")
     devloop_observations.record(casesObserved=accepted, negativeControlsRefused=controls)
 
 
@@ -1966,7 +2068,7 @@ def run_http_public_arm(image: Path, transcript_path: Path | None) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Boot and check the seL4 I/O network proof planes")
     parser.add_argument("--no-build", action="store_true")
-    parser.add_argument("--arm", choices=("authority", "tcp", "local", "lifetime", "service-fault", "driver-reset", "tcp-impairment", "tcp-listener", "tcp-options", "tcp-buffers", "root-diagnostics", "link-mapping", "link-requests", "root-console", "link-wake", "net", "zenoh", "zenoh-service", "zenoh-service-four", "zenoh-service-fault", "zenoh-service-hostile", "zenoh-rmw", "zenoh-router-boot", "zenoh-external", "http", "http-public", "all"), default="all")
+    parser.add_argument("--arm", choices=("authority", "tcp", "local", "lifetime", "service-fault", "driver-reset", "tcp-impairment", "tcp-listener", "tcp-options", "tcp-buffers", "root-diagnostics", "link-mapping", "link-requests", "root-console", "link-wake", "net", "zenoh", "zenoh-service", "zenoh-service-four", "zenoh-service-fault", "zenoh-service-hostile", "zenoh-service-chunks", "zenoh-rmw", "zenoh-router-boot", "zenoh-router-pair-boot", "zenoh-external", "http", "http-public", "all"), default="all")
     parser.add_argument("--controls-only", action="store_true", help="zenoh-external arm only: run the judges against their mutated evidence, without QEMU or a listener")
     parser.add_argument("--allow-public", action="store_true", help="explicitly authorize the opt-in public DNS/HTTP smoke")
     parser.add_argument("--http-case", choices=tuple(case.name for case in http_peer.cases()))
@@ -2188,6 +2290,9 @@ def main() -> None:
     if arguments.arm == "zenoh-service-fault":
         run_zenoh_service_fault_arm(arguments.transcript)
         print("zenoh profile 0 service-fault check: a holder faulted and the service reclaimed it")
+    if arguments.arm == "zenoh-service-chunks":
+        run_zenoh_service_chunks_arm(arguments.transcript)
+        print("zenoh profile 0 service-chunks check: a sample of 8176 bytes moved in two chunks and the three components that saw it agree")
     if arguments.arm == "zenoh-service-hostile":
         run_zenoh_service_hostile_arm(arguments.transcript)
         print("zenoh profile 0 service-hostile check: a holder broke the protocol and the service answered it")
@@ -2204,6 +2309,9 @@ def main() -> None:
     if arguments.arm == "zenoh-router-boot":
         run_zenoh_router_boot_arm(arguments.transcript)
         print("seL4 zenoh router boot check: a router-role link and a client-role link opened one session, four samples crossed it and the client closed it")
+    if arguments.arm == "zenoh-router-pair-boot":
+        run_zenoh_router_pair_boot_arm(arguments.transcript)
+        print("seL4 zenoh router pair boot check: a router pair node moved one ROS service call from a calling client to a serving client and the sum came back")
     if arguments.arm == "zenoh-external" and arguments.controls_only:
         contract = zenoh_exchange.demo()
         try:

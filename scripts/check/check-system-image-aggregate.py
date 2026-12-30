@@ -368,6 +368,8 @@ def check_no_undeclared_build_knobs(
         "SLIME_B40_MUTATION",
         "SLIME_GENERATION",
         "SLIME_SEL4_MANIFEST",
+        "SLIME_ZENOH_HOLDERS",
+        "SLIME_ZENOH_ROWS",
     }
     # The three build parameters. These reach a build by *rewriting the resolved
     # manifest* rather than through the environment, which is the stronger form:

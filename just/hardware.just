@@ -781,6 +781,16 @@ zenoh_service_client_abort_check:
 zenoh_service_server_v2_check:
     python3 scripts/check/check-zenoh-profile0.py --slice server-v2
 
+# Judges the composition that moves one sample of 8176 bytes through the Zenoh service in two chunks, and boots it. A publisher
+# holder publishes the sample in two chunks, a subscriber holder takes it in two, and a peer on a heap link joins it from
+# fragments. The judge requires the three to agree on its length and SHA-256, and the service to print one publication and one
+# delivery for it. The expectation is scripts/lib/zenoh_service_chunks_exam.py. The recipe is in no aggregate. It fails until the
+# composition lands and until the service's `holders.rs` gives a version 2 holder a version 2 loan and prints one line for a
+# chunked sample. That fix merges before the composition does.
+[group('hardware')]
+zenoh_service_chunks_check:
+    python3 scripts/check/check-zenoh-profile0.py --slice service-chunks
+
 # Judges which declared limits a Zenoh service honors. The rule is `Limits::honored_by` in `slime-proto`: every limit is at
 # most its ceiling, and the ring depth equals it, because the core fixes the ring depth in its type. A sample size below the
 # ceiling is honored. The judge reads what the Rust test prints, one line for each declaration it asked about. The
@@ -797,6 +807,15 @@ zenoh_service_limits_honor_check:
 [group('hardware')]
 zenoh_service_heap_wiring_check:
     python3 scripts/check/check-zenoh-profile0.py --slice heap-wiring
+
+# Judges that the holder and row counts of the Zenoh service come from the generation's manifest. The judge reads the
+# declarations of the builder, the knob list of build-support and main.rs, and runs the builder function on synthetic manifests:
+# it exports the counts, exports none for a manifest without the service, and refuses a count that is not a positive integer.
+# `option_env!` end to end is shown by the booted checks of the service. The expectation is scripts/lib/zenoh_counts_exam.py.
+# The recipe fails until the implementation lands.
+[group('hardware')]
+zenoh_service_counts_check:
+    python3 scripts/check/check-zenoh-profile0.py --slice counts
 
 # Judges the Zenoh service core over a link. The core queues a declaration or a publication through the
 # link's single send slot and delivers to its rings after the slot flushed. The judge reads what the Rust
@@ -1182,6 +1201,18 @@ duo_gate_control_check:
 [group('hardware')]
 zenoh_router_boot_check:
     python3 scripts/check/check-zenoh-profile0.py --slice router-boot
+
+# Judges the composition that runs a router pair node and two clients, and boots it. The pair node listens on 127.0.0.1:7447 over the
+# loopback backend of the network service and accepts two connections: the server's first and the caller's second. It opens a router-role
+# link on each and moves one `add_two_ints` call of 3 and 4 from the caller to the server and the answer back. The judge requires the
+# system spec, the manifest derived from it, the composition inventory row, the test-run record, the components' role calls, the
+# caller's two constants and the arm of the network plane checker, and then runs that arm under QEMU. The arm requires each component to
+# print its role, the pair node to forward and answer the call, the server to serve it and the caller to read the sum 7. The expectation is
+# scripts/lib/zenoh_router_pair_boot_exam.py and the marker chains in scripts/check/check-sel4-io-network-plane.py. The recipe is in no
+# aggregate. It fails until the composition lands.
+[group('hardware')]
+zenoh_router_pair_boot_check:
+    python3 scripts/check/check-zenoh-profile0.py --slice router-pair-boot
 
 # Judges the composition that runs the rmw_zenoh node and its native peer, and boots it. The judge requires the system
 # spec, the manifest derived from it, the composition inventory row, the test-run record and the arm of the network plane
