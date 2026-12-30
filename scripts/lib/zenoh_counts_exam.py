@@ -33,6 +33,11 @@ FACTS: tuple[facts.Fact, ...] = (
     ("knob-rows", KNOBS, r'^    "SLIME_ZENOH_ROWS",$', '    "SLIME_ZENOH_ROWS",'),
     ("main-const-fn", MAIN, r"^const fn count\(value: Option<&str>, default: usize\) -> usize \{$",
      "const fn count(value: Option<&str>, default: usize) -> usize {"),
+    # The body of `count`: no value gives the default, a value is digits only, and zero is refused. A function that returns
+    # the default for every value has none of the three lines.
+    ("count-default", MAIN, r"^    let Some\(text\) = value else \{$", "    let Some(text) = value else {"),
+    ("count-digits", MAIN, r"^        assert!\(digit\.is_ascii_digit\(\), ", "        assert!(digit.is_ascii_digit(), \"not a positive integer\");"),
+    ("count-positive", MAIN, r"^    assert!\(total > 0, ", "    assert!(total > 0, \"not a positive integer\");"),
     ("main-holders", MAIN, r'^pub const HOLDERS: usize = count\(option_env!\("SLIME_ZENOH_HOLDERS"\), 4\);$',
      'pub const HOLDERS: usize = count(option_env!("SLIME_ZENOH_HOLDERS"), 4);'),
     ("main-rows", MAIN, r'^pub const ROWS: usize = count\(option_env!\("SLIME_ZENOH_ROWS"\), 6\);$',

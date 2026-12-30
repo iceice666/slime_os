@@ -17,6 +17,7 @@ item :: s.Item = (h.task "01a2e5f1-7a3c-7b92-8d14-6c0a9e3f5b71" "zenoh-service-c
       h.nonGoal "A build parameter in the closure contract. A first design added `zenohHolders` and `zenohRows` to the version 2 contract. Its schema pull request and its binding pull request were each red alone on `generate-bindings.py --check --all`, and a pull request that is red cannot be merged, so the design was dropped. The two counts come from the manifest, which the closure identity covers already." h.agentDefault;
       h.nonGoal "A closure source or a manifest that changes. The four service compositions keep their holders and grants, and no closure source is regenerated." h.agentDefault;
       h.nonGoal "`PAGE_ROWS`. The root caps a page of the grants read, and that cap is not a count of the service." h.agentDefault;
+      h.nonGoal "A booted observation of a count that differs from its default. Pinned lines show that `count` is written to default, parse and refuse, and not that the built service holds the number. `sel4-zenoh-service-four` declares 4 and 6, the defaults. The three other compositions declare 2 and 2 or 3 and 3, and the item binds no booted target for them: their recipes (`zenoh_service_booted_check`, `zenoh_service_fault_check`, `zenoh_service_hostile_check`) are not bound here, and the implementation pull request reports whether it ran them." h.agentDefault;
       h.nonGoal "The stack the service declares, which stays 65536. A host measure by Lane B (debug, x86_64, scratch) put the need at 50184 for 4 holders and 6 rows, 58978 for 16 and 24, and 70714 for 32 and 48. The depth is flat across the counts and the frames grow, so a composition that declares a count near 32 and 48 needs a larger stack or locals moved to statics. This item does not bound a count by the stack." h.agentDefault;
       h.nonGoal "The fact that `SLIME_ZENOH_HOLDERS` and `SLIME_ZENOH_ROWS` are in a pending set of `check-system-image-aggregate.py`. A planning pull request adds the pending set with this item, so the builder can land without a red gate. A later planning pull request moves both names into `CLOSURE_DECLARED` and deletes the set." h.agentDefault;
     };
@@ -28,13 +29,13 @@ item :: s.Item = (h.task "01a2e5f1-7a3c-7b92-8d14-6c0a9e3f5b71" "zenoh-service-c
         "A `holders` of 0, of a negative number, of a boolean, of text or that is missing, and a manifest with no `zenohGrants` row, fail the build with the text `positive integer`. A function that accepts one of them fails the exam. The exam also refuses a function that returns nothing for a manifest that declares the service."
         { "zenoh_service_counts_check"; };
       h.req "main-reads-the-counts"
-        "`main.rs` declares `HOLDERS` and `ROWS` as `count(option_env!(\"SLIME_ZENOH_HOLDERS\"), 4)` and `count(option_env!(\"SLIME_ZENOH_ROWS\"), 6)`. `count` is a `const fn` that returns the default for no value and fails the build on a value that does not parse as a positive integer. The four service exams accept the literal form and this form."
+        "`main.rs` declares `HOLDERS` and `ROWS` as `count(option_env!(\"SLIME_ZENOH_HOLDERS\"), 4)` and `count(option_env!(\"SLIME_ZENOH_ROWS\"), 6)`. `count` is a `const fn` that returns the default for no value and fails the build on a value that is not digits only or is zero. The exam pins the three lines of its body that do that. It accepts no `count` that lacks one of them. The two exams that read the literals, `zenoh_service_four_exam.py` and `zenoh_stack_exam.py`, accept the literal form and this form, and refuse a default other than 4 and 6 and a knob of the other count."
         { "zenoh_service_counts_check"; };
     };
     acceptance = {
       h.observedWhere "zenoh_service_counts_check" {
-        h.count "casesObserved" 15;
-        h.count "negativeControlsRefused" 9;
+        h.count "casesObserved" 18;
+        h.count "negativeControlsRefused" 12;
       };
     };
   };

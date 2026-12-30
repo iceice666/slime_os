@@ -422,9 +422,10 @@ def check_no_undeclared_build_knobs(
         "SLIME_WRONG_TARGET_EXECUTABLE",
     }
 
-    # Read by the closure builder from the manifest it builds, and not yet read by any build script. The pull request that adds the
-    # builder function moves both names into `CLOSURE_DECLARED` and deletes this set, so a name listed here and still unread
-    # after that is a defect and not a state.
+    # Names the closure builder reads from the manifest it builds. They are classified before any build script quotes them, so the
+    # builder change lands without a red gate. A later planning pull request moves both into `CLOSURE_DECLARED` and deletes this
+    # set. The builder pull request cannot do it, because this file is a grader (V3). A name left here after a build script
+    # quotes it is that pull request's defect.
     PENDING_FIRST_READ = {
         "SLIME_ZENOH_HOLDERS",
         "SLIME_ZENOH_ROWS",
