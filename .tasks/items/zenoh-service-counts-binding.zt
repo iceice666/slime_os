@@ -1,0 +1,32 @@
+s ::= import "./schema.zt";
+h ::= import "./helpers.zt";
+
+item :: s.Item = (h.task "01a2f8b3-9c4d-7e15-b6a3-0d7f2c8e4a92" "zenoh-service-counts-binding" "zenoh-service-core"
+  "The closure contract's generated bindings name the two Zenoh counts"
+  "`zenoh-service-counts` adds `zenohHolders` and `zenohRows` to the version 2 closure contract. Its schema and generator change is an implementation pull request. The generated bindings, `scripts/lib/system_image_closure_contract.py`, are in the grader set of `system_image_closure_gates_check`, so that pull request may not carry them (V3), and a pull request that carries them beside the schema is two classes (V1). This item lands the regenerated bindings alone, as a planning pull request. `generate-bindings.py --check system-image-closure` compares the binding with what the schema generates, so the check is red from the merge of this item until the schema change of `zenoh-service-counts` merges.")
+  with {
+    depends = {
+      "01a2e5f1-7a3c-7b92-8d14-6c0a9e3f5b71";
+    };
+    owns = {
+      "scripts/lib/system_image_closure_contract.py";
+    };
+    nonGoals = {
+      h.nonGoal "The schema and its generator. They are the implementation of `zenoh-service-counts`, in the pull request that follows this one." h.agentDefault;
+      h.nonGoal "The builder, the knob list and `main.rs`. They read the constants this binding names, in later pull requests." h.agentDefault;
+      h.nonGoal "A green `system_image_closure_gates_check` between the two merges. The check is red until the schema change merges, because it compares the binding with the schema. The red window is the gap between two pull requests, and a pull request that carried both is refused by the judge." h.agentDefault;
+    };
+    requirements = {
+      h.req "the-binding-names-the-two-counts"
+        "The generated binding holds the five-name `BUILD_PARAMETERS` tuple `generationNumber`, `fabricLimitOverride`, `fabricQosOverride`, `zenohHolders`, `zenohRows`, and the constants `PARAMETER_ZENOH_HOLDERS` and `PARAMETER_ZENOH_ROWS`. The strict recipe `zenoh_service_counts_binding_check` reads those three declarations and fails on the binding as it was. The scenario exam of `zenoh-service-counts` accepts both."
+        { "zenoh_service_counts_binding_check"; };
+    };
+    acceptance = {
+      h.observedWhere "zenoh_service_counts_binding_check" {
+        h.count "casesObserved" 3;
+        h.count "negativeControlsRefused" 3;
+      };
+    };
+  };
+
+item

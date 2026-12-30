@@ -77,6 +77,19 @@ def controls(which: tuple[facts.Fact, ...] = FACTS) -> int:
         raise CountsError(str(error)) from error
 
 
+def binding_item_pins() -> tuple[int, int]:
+    """The case and control counts the binding item fixes for its target, or (0, 0) when the item is not in `.tasks/items`."""
+    item = ROOT / ".tasks" / "items" / "zenoh-service-counts-binding.zt"
+    if not item.is_file():
+        return 0, 0
+    block = re.search(r'h\.observedWhere "zenoh_service_counts_binding_check" \{(.*?)\};', item.read_text(encoding="utf-8"), re.S)
+    if block is None:
+        return 0, 0
+    cases = re.search(r'h\.count "casesObserved" (\d+)', block.group(1))
+    refused = re.search(r'h\.count "negativeControlsRefused" (\d+)', block.group(1))
+    return (int(cases.group(1)) if cases else 0, int(refused.group(1)) if refused else 0)
+
+
 def item_pins() -> tuple[int, int]:
     """The case and control counts the item's acceptance fixes for this target, or (0, 0) when the item is not in `.tasks/items`."""
     if not ITEM.is_file():

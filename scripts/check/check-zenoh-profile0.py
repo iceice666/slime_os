@@ -7016,6 +7016,8 @@ SERIAL_ACCEPTOR_CONTROLS = 79
 
 COUNTS_CASES = 8
 COUNTS_CONTROLS = 8
+COUNTS_BINDING_CASES = 3
+COUNTS_BINDING_CONTROLS = 3
 
 
 def counts_main(controls_only: bool) -> int:
@@ -7046,6 +7048,36 @@ def counts_main(controls_only: bool) -> int:
     print(f"[zenoh-profile0] slice=counts cases={cases} controls={refused_controls}")
     devloop_observations.record(casesObserved=cases, negativeControlsRefused=refused_controls)
     print("zenoh profile 0 counts check: the closure contract admits zenohHolders and zenohRows as build parameters")
+    return 0
+
+
+def counts_binding_main(controls_only: bool) -> int:
+    """The generated binding of the closure contract names the two counts: a file read as facts, in a pull request of its own,
+    because the binding is a grader. The controls run first, on synthetic file sets. The slice fails on the binding as it was."""
+    exam = zenoh_counts_exam
+    try:
+        refused_controls = exam.controls(exam.BINDING_FACTS)
+        item_cases, item_controls = exam.binding_item_pins()
+    except exam.CountsError as error:
+        fail(f"counts-binding: {error}")
+    if exam.BINDING_CASES != COUNTS_BINDING_CASES:
+        fail(f"counts-binding: {exam.BINDING_CASES} declarations, the checker pins {COUNTS_BINDING_CASES}")
+    if refused_controls != COUNTS_BINDING_CONTROLS:
+        fail(f"counts-binding: {refused_controls} controls, the checker pins {COUNTS_BINDING_CONTROLS}")
+    if item_cases and item_cases != COUNTS_BINDING_CASES:
+        fail(f"counts-binding: the item fixes {item_cases} cases, the checker pins {COUNTS_BINDING_CASES}")
+    if item_controls and item_controls != COUNTS_BINDING_CONTROLS:
+        fail(f"counts-binding: the item requires {item_controls} controls, the checker pins {COUNTS_BINDING_CONTROLS}")
+    if controls_only:
+        print(f"zenoh profile 0 counts-binding judge: refused {refused_controls} corrupted file sets")
+        return 0
+    try:
+        cases = exam.check_facts(which=exam.BINDING_FACTS)
+    except exam.CountsError as error:
+        fail(f"counts-binding: {error}")
+    print(f"[zenoh-profile0] slice=counts-binding cases={cases} controls={refused_controls}")
+    devloop_observations.record(casesObserved=cases, negativeControlsRefused=refused_controls)
+    print("zenoh profile 0 counts-binding check: the generated binding names zenohHolders and zenohRows")
     return 0
 
 
@@ -7302,7 +7334,7 @@ def linkstate_main(controls_only: bool) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--slice", choices=(*JUDGES, "composition", "xcheck", "stock", "links", "undeclare", "wildcard", "liveliness", "queries", "tokens", "rmw", "rmw-graph", "rmw-link", "rmw-data", "rmw-data-link", "rmw-client", "rmw-router-link", "rmw-graph-client", "limits-honor", "counts", "heap-wiring", "rmw-service", "rmw-service-link", "rmw-caller", "rmw-durability", "rmw-durability-link", "rmw-link-caller", "rmw-router-forward", "rmw-router-decoder", "rmw-router-session", "rmw-router-link-forward", "rmw-router-pair", "rmw-shared-io", "rmw-client-put", "rmw-graph-put", "rmw-graph-token", "rmw-graph-interest", "rmw-graph-match", "rmw-leb64", "rmw-token", "rmw-entity", "rmw-nodes", "rmw-topics", "rmw-live", "rmw-discover", "rmw-parity-live", "rmw-component", "rmw-peer", "rmw-booted", "router-boot", "subscribers", "qos", "congestion", "priorities", "best-effort", "send-window", "lanes", "link-limits-v3", "grants", "client", "client-v2", "client-v2-io", "client-v2-wire", "client-wire", "client-io", "client-abort", "grants-table", "grants-reader", "server", "server-v2", "grading", "limits", "service-component", "service-booted", "service-peer", "service-four", "service-fault", "service-hostile", "router", "router-link", "close-full", "scouting", "linkstate", "stack-boot", "stack-compositions", "reclaim-release", "service", "service-link", "service-ranges", "service-receive", "service-send", "stored-subscription", "holder-fault", "service-stack", "link-v3-reader", "lost-holder", "tls-dependency", "serial-frame", "serial-link", "serial-device", "serial-acceptor", "lease-start"), required=True)
+    parser.add_argument("--slice", choices=(*JUDGES, "composition", "xcheck", "stock", "links", "undeclare", "wildcard", "liveliness", "queries", "tokens", "rmw", "rmw-graph", "rmw-link", "rmw-data", "rmw-data-link", "rmw-client", "rmw-router-link", "rmw-graph-client", "limits-honor", "counts", "counts-binding", "heap-wiring", "rmw-service", "rmw-service-link", "rmw-caller", "rmw-durability", "rmw-durability-link", "rmw-link-caller", "rmw-router-forward", "rmw-router-decoder", "rmw-router-session", "rmw-router-link-forward", "rmw-router-pair", "rmw-shared-io", "rmw-client-put", "rmw-graph-put", "rmw-graph-token", "rmw-graph-interest", "rmw-graph-match", "rmw-leb64", "rmw-token", "rmw-entity", "rmw-nodes", "rmw-topics", "rmw-live", "rmw-discover", "rmw-parity-live", "rmw-component", "rmw-peer", "rmw-booted", "router-boot", "subscribers", "qos", "congestion", "priorities", "best-effort", "send-window", "lanes", "link-limits-v3", "grants", "client", "client-v2", "client-v2-io", "client-v2-wire", "client-wire", "client-io", "client-abort", "grants-table", "grants-reader", "server", "server-v2", "grading", "limits", "service-component", "service-booted", "service-peer", "service-four", "service-fault", "service-hostile", "router", "router-link", "close-full", "scouting", "linkstate", "stack-boot", "stack-compositions", "reclaim-release", "service", "service-link", "service-ranges", "service-receive", "service-send", "stored-subscription", "holder-fault", "service-stack", "link-v3-reader", "lost-holder", "tls-dependency", "serial-frame", "serial-link", "serial-device", "serial-acceptor", "lease-start"), required=True)
     parser.add_argument("--controls-only", action="store_true")
     arguments = parser.parse_args()
     if arguments.slice == "composition":
@@ -7499,6 +7531,8 @@ def main() -> int:
         return serial_link_main(arguments.controls_only)
     if arguments.slice == "counts":
         return counts_main(arguments.controls_only)
+    if arguments.slice == "counts-binding":
+        return counts_binding_main(arguments.controls_only)
     if arguments.slice == "heap-wiring":
         return heap_wiring_main(arguments.controls_only)
     if arguments.slice == "lease-start":

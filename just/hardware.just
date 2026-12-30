@@ -807,6 +807,14 @@ zenoh_service_heap_wiring_check:
 zenoh_service_counts_check:
     python3 scripts/check/check-zenoh-profile0.py --slice counts
 
+# Judges that the generated binding of the version 2 closure contract names the two counts of the Zenoh service: the five-name
+# tuple and the constants `PARAMETER_ZENOH_HOLDERS` and `PARAMETER_ZENOH_ROWS`. The binding is a grader, so it lands in its own
+# pull request. A declaration shows that code exists and not what the builder does. The expectation is
+# scripts/lib/zenoh_counts_exam.py. The recipe fails until the binding lands.
+[group('hardware')]
+zenoh_service_counts_binding_check:
+    python3 scripts/check/check-zenoh-profile0.py --slice counts-binding
+
 # Judges the Zenoh service core over a link. The core queues a declaration or a publication through the
 # link's single send slot and delivers to its rings after the slot flushed. The judge reads what the Rust
 # test prints. The expectation is scripts/lib/zenoh_service_link_exam.py. The subscribers, links and
