@@ -24,7 +24,7 @@ The IO0 request payload is 56 bytes and the completion payload is 24 bytes. A re
 
 ## Limits
 
-A sample payload is at most 4080 bytes, because the header and the payload fill the data page. The grants contract allows larger samples. A holder with a larger declared sample is outside this version.
+A sample payload is at most 4080 bytes, because the header and the payload fill the data page. The grants contract allows larger samples. A holder with a larger declared sample is outside this version. [Version 2](v2/schema.zt) moves a sample of up to 8176 bytes in two chunks of the data page: chunk 0 of 4080 bytes beside the sample header, and chunk 1 of 4096. The records keep the size and offsets of version 1, and `ServerV2` answers a request of version 1 in version 1. `just zenoh_service_client_v2_check` judges it. The architecture page [`zenoh-transport.md`](../../docs/architecture/zenoh-transport.md) states the chunk rules.
 
 The adapter has one outstanding request, as the network service adapter has. A missing or malformed completion poisons the session.
 

@@ -436,6 +436,38 @@ names a grant row by an index below the holder's own row count and never a key. 
 request arrived on. A refused request changes no ring and writes nothing to the peer. A publication pumps the link and settles
 up to eight times, and a link that has not flushed by then is reported as closed.
 
+Version 2 of the protocol (`contracts/zenoh-service-client/v2`) moves one sample of up to 8176 bytes in two chunks of the
+4096-byte data page. A take writes the sample header only in chunk 0, so chunk 0 holds 4080 payload bytes and chunk 1 holds
+4096. A publish uses the same split. `ServerV2` (`components/lib/src/zenoh_service_server_v2.rs`) is the server half and
+`zenoh_service_client_v2` is the holder's adapter. The records keep the size and offsets of version 1: `chunk` and `total`
+take the place of reserved bytes.
+
+- **Take.** The sample leaves the ring on chunk 0 and its remaining bytes wait in a stage that the component lends for that
+  holder. A ring eviction therefore cannot cut a sample in half. `total` of a take is the largest payload the taker can
+  hold. A longer sample is answered `statusTooLarge` and stays in the ring.
+- **Publish.** The server stages chunk 0 and sends the sample after the last chunk, so a sample is whole or absent at the
+  rings and at the peer. A completion carries `flagMore` while a chunk is still to move.
+- **Refusal.** A chunk out of order, repeated, past the second, or with a changed `total` is malformed and ends the partial
+  sample. A take and a publication of one holder share the stage, so a chunk 0 of one ends the other. A holder that stops
+  halfway holds no ring slot, and its session ends with the roster's expiry.
+- **Version 1.** `ServerV2` answers a request of version 1 in version 1, so a holder of version 1 runs beside one of
+  version 2. A sample of version 1 stays at most 4080 bytes.
+
+`just zenoh_service_client_v2_check`, `zenoh_service_client_v2_wire_check`, `zenoh_service_client_v2_io_check` and
+`zenoh_service_server_v2_check` judge the schema, the wire records, the adapter and the server on the host.
+
+The composition `sel4-zenoh-service-chunks` (generation 183) runs the service, a peer on a heap link and two holders. The
+publisher `zenoh-chunks-publisher` publishes one sample of 8176 bytes in two chunks. The subscriber `zenoh-chunks-subscriber`
+takes it in two, and the peer `zenoh-chunks-peer` joins it from fragments. Each of the three prints the length and the
+SHA-256 of what it moved. The composition declares 8176-byte samples and a stack of 65536 bytes, and its two holders hold
+one row each. The other compositions declare 12-byte samples, so only this one moves a sample above one frame.
+
+What is shown under QEMU: one boot. The service printed one `published` line and one `delivered` line. The publisher, the
+subscriber and the peer each printed `len=8176` and the same SHA-256, which begins `2cdc3b01`.
+`just zenoh_service_chunks_check` judges the transcript against a digest it computes from a seeded payload. It is in no
+aggregate. Not shown: a release-profile boot, a second boot, a refused chunk on a boot, and a sample moved by a holder of
+version 1.
+
 The component (`components/services/zenoh-service`) reads its grants, attaches to the network service and opens the link. It
 lends each holder a ring and a data page as shared-buffer loans, and serves them with the server half. A detach or an abort counts
 only when the server accepted it. A holder whose buffers could not be created is put back to having no session. The service
@@ -572,7 +604,7 @@ Known limits of the component:
   INIT. Its link type declares 2 aliases and copies no payload into a notice. The arena, the heap and one stage for each holder
   are `static mut` arrays of the component, sized at build, and `holders.rs` answers every request with `ServerV2`. The
   service builds for samples of 8176 bytes whatever sample size the generation declares: it honors a smaller declaration and
-  does not size its cells from it. No boot has moved a sample above 12 bytes through it. No component reads a version 3 record file, and `zenoh-peer`, `zenoh-rmw-peer` and `lidar-publisher`
+  does not size its cells from it. Only `sel4-zenoh-service-chunks` has moved a sample above 12 bytes through it. No component reads a version 3 record file, and `zenoh-peer`, `zenoh-rmw-peer` and `lidar-publisher`
   keep their own `Params`.
 - A publisher receives its own publications, and a holder cannot exclude them. Lazy declaration and reliable delivery with
   credits are not implemented. [The decision record](../decisions/zenoh-service.md) gives the reasons.
