@@ -14,7 +14,6 @@ test = false
 [dependencies]
 slime-components = { path = "../../lib" }
 slime-rt = { path = "../../runtime" }
-slime-proto = { path = "../../proto" }
 boot-contracts = { path = "../../../boot-contracts" }
 
 [build-dependencies]

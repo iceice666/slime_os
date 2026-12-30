@@ -1940,7 +1940,6 @@ dependencies = [
  "boot-contracts",
  "slime-build-support",
  "slime-components",
- "slime-proto",
  "slime-rt",
 ]
 
