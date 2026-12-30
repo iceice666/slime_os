@@ -448,7 +448,8 @@ take the place of reserved bytes.
 - **Publish.** The server stages chunk 0 and sends the sample after the last chunk, so a sample is whole or absent at the
   rings and at the peer. A completion carries `flagMore` while a chunk is still to move.
 - **Refusal.** A chunk out of order, repeated, past the second, or with a changed `total` is malformed and ends the partial
-  sample. A take and a publication of one holder share the stage, so a chunk 0 of one ends the other. A holder that stops
+  sample. A take and a publication of one holder share the stage. A chunk 0 of one that needs the stage, a sample above
+  4080 bytes, is refused as malformed and ends the other. A sample of one chunk needs no stage and ends nothing. A holder that stops
   halfway holds no ring slot, and its session ends with the roster's expiry.
 - **Version 1.** `ServerV2` answers a request of version 1 in version 1, so a holder of version 1 runs beside one of
   version 2. A sample of version 1 stays at most 4080 bytes.
