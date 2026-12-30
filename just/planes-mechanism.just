@@ -87,6 +87,12 @@ root_diagnostic_volume_check: sel4_pin_check io_tcp_buffers_check clock_authorit
 link_mapping_check: sel4_pin_check link_peer_check
     python3 scripts/check/check-sel4-io-network-plane.py --arm link-mapping
 
+# The root answers at most five clock requests for each four frames on the wire
+# in one tcp-buffers boot. Explicit, never part of `all`.
+[group('planes / mechanism')]
+link_requests_check: sel4_pin_check link_peer_check
+    python3 scripts/check/check-sel4-io-network-plane.py --arm link-requests
+
 # network-service wakes on the virtio-net driver's completions: one declared
 # device wait-set source in every composition that has both, judged from the
 # derived manifests and from rx-window acknowledgment latency on the wire, with
