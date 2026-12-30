@@ -712,6 +712,14 @@
       state = "specNative";
       systemSpec = "contracts/system-spec/v1/systems/sel4-zenoh-service-hostile.zti";
     };
+    {
+      baseline = "";
+      composition = "sel4-zenoh-service-chunks";
+      deferralReason = "";
+      owningGate = "zenoh_service_chunks_check";
+      state = "specNative";
+      systemSpec = "contracts/system-spec/v1/systems/sel4-zenoh-service-chunks.zti";
+    };
   ];
   formatVersion = 1;
 }

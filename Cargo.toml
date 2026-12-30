@@ -718,6 +718,21 @@ opt-level = "s"
 codegen-units = 1
 debug = false
 
+[profile.release.package.slime-component-zenoh-chunks-publisher]
+opt-level = "s"
+codegen-units = 1
+debug = false
+
+[profile.release.package.slime-component-zenoh-chunks-subscriber]
+opt-level = "s"
+codegen-units = 1
+debug = false
+
+[profile.release.package.slime-component-zenoh-chunks-peer]
+opt-level = "s"
+codegen-units = 1
+debug = false
+
 [profile.release.package.slime-component-zenoh-rmw-node]
 opt-level = "s"
 codegen-units = 1
