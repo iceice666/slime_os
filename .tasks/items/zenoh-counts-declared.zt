@@ -27,7 +27,7 @@ item :: s.Item = (h.task "01a2c658-2aea-7584-b1ce-1d4ce8e0f625" "zenoh-counts-de
       h.decided "a-new-item-and-not-an-edit-of-the-graders-item"
         "A new item owns the change and supersedes one requirement of `zenoh-counts-graders`."
         "the aggregate check grades a promise, and a grader of a promise changes only from a new item (V4). The requirement `the-pending-set-holds-the-two-names` states the set this change deletes, so it must be superseded and not left to turn false"
-        h.fromHuman
+        (h.fromHuman "New item that supersedes that requirement" "board question 'How should the knob-table PR change a graded checker?', 2026-12-30, chosen over editing zenoh-counts-graders and over waiting")
         { "the-two-names-are-closure-declared"; };
     };
   };
