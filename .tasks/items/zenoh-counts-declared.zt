@@ -1,0 +1,35 @@
+s ::= import "./schema.zt";
+h ::= import "./helpers.zt";
+
+item :: s.Item = (h.task "01a2c658-2aea-7584-b1ce-1d4ce8e0f625" "zenoh-counts-declared" "zenoh-service-core"
+  "The aggregate check classifies the two Zenoh count knobs as closure-declared"
+  "`check-system-image-aggregate.py` classifies `SLIME_ZENOH_HOLDERS` and `SLIME_ZENOH_ROWS` in a pending set, so that the builder could read them before any build script quoted them. The builder now quotes both. A name left in the pending set is a defect, and the set was meant to go once the builder read the names. This item moves both names into `CLOSURE_DECLARED`, which the check holds to the closure builder, and deletes the pending set.")
+  with {
+    depends = { "01a2c606-1161-774d-98fe-6f5a34ee9beb"; };
+    supersedes = { "01a2c606-1161-774d-98fe-6f5a34ee9beb/the-pending-set-holds-the-two-names"; };
+    owns = {
+      "scripts/check/check-system-image-aggregate.py";
+    };
+    nonGoals = {
+      h.nonGoal "A change to the builder, the knob list of `components/build-support`, or `main.rs`. The counts item owns them, and its implementation merges before this item can pass." h.agentDefault;
+      h.nonGoal "The other classes and the other controls of the aggregate check. They keep their names and their members." h.agentDefault;
+      h.nonGoal "The two exams of `zenoh-counts-graders` that accept the literal and the `count` form of `HOLDERS` and `ROWS`. That item still holds them." h.agentDefault;
+    };
+    requirements = {
+      h.req "the-two-names-are-closure-declared"
+        "`SLIME_ZENOH_HOLDERS` and `SLIME_ZENOH_ROWS` are in `CLOSURE_DECLARED` of `check-system-image-aggregate.py`, and no other class holds them. The set `PENDING_FIRST_READ` does not exist. The check refuses a closure-declared name that the closure builder never quotes, and it refuses a classified name that no build script reads. With the builder of the counts item on main it passes, and without it the check names both knobs as read by no build script."
+        { "system_image_closure_aggregate_check"; };
+    };
+    acceptance = {
+      h.observed "system_image_closure_aggregate_check";
+    };
+    decisions = {
+      h.decided "a-new-item-and-not-an-edit-of-the-graders-item"
+        "A new item owns the change and supersedes one requirement of `zenoh-counts-graders`."
+        "the aggregate check grades a promise, and a grader of a promise changes only from a new item (V4). The requirement `the-pending-set-holds-the-two-names` states the set this change deletes, so it must be superseded and not left to turn false"
+        h.fromHuman
+        { "the-two-names-are-closure-declared"; };
+    };
+  };
+
+item
