@@ -67,6 +67,21 @@ const QUEUE_PAGES: u32 = 2;
 struct LoanSlot {
     lease: u64,
     slot: u32,
+    /// The page's armed mapping per direction, made on first use and held until
+    /// reset.
+    device_read: Option<ArmedMapping>,
+    device_write: Option<ArmedMapping>,
+}
+
+/// One payload mapping and the root request that covers it.
+///
+/// The request is begun with the mapping and settled only after the device is
+/// quiesced, so the root counts the page as reachable by the device for the
+/// whole time it is. Per-frame completion is the IO0 queue's record, not this.
+#[derive(Clone, Copy)]
+struct ArmedMapping {
+    dma: DmaMapping,
+    request_id: u64,
 }
 
 /// One device-facing virtqueue: descriptor table, available ring, used ring.
@@ -157,7 +172,6 @@ impl ControlQueue {
 struct LinkQueue<'a> {
     queue: Queue<'a>,
     outstanding: Outstanding<IO_SLOTS>,
-    dma: [Option<DmaMapping>; IO_SLOTS],
     request_ids: [Option<u64>; IO_SLOTS],
     frame_lengths: [u16; IO_SLOTS],
 }
@@ -282,14 +296,12 @@ fn main(_startup_arg: u32) {
         tx: LinkQueue {
             queue: Queue::attach(tx_bytes, IO_SLOTS).unwrap_or_else(|_| fail(b"tx attach")),
             outstanding: Outstanding::new(device.epoch),
-            dma: [None; IO_SLOTS],
             request_ids: [None; IO_SLOTS],
             frame_lengths: [0; IO_SLOTS],
         },
         rx: LinkQueue {
             queue: Queue::attach(rx_bytes, IO_SLOTS).unwrap_or_else(|_| fail(b"rx attach")),
             outstanding: Outstanding::new(device.epoch),
-            dma: [None; IO_SLOTS],
             request_ids: [None; IO_SLOTS],
             frame_lengths: [0; IO_SLOTS],
         },
@@ -504,12 +516,11 @@ fn drain_requests(
                 .emit();
             continue;
         }
-        let Some(loan_slot) = driver
+        let Some(loan) = driver
             .loans
-            .iter()
+            .iter_mut()
             .flatten()
             .find(|entry| entry.lease == submission.slice.lease)
-            .map(|entry| entry.slot)
         else {
             refuse(
                 driver,
@@ -520,22 +531,28 @@ fn drain_requests(
             );
             continue;
         };
-        let dma = io_dma_map(
-            DMA_SLOT,
-            loan_slot,
-            driver.epoch,
-            if transmit {
-                DmaDirection::DeviceRead
-            } else {
-                DmaDirection::DeviceWrite
-            },
-        )
-        .unwrap_or_else(|_| fail(b"payload dma map"));
-        driver.charges.dma_live += 1;
-        if io_request_begin(DMA_SLOT, dma, submission.request_id) != ERR_SUCCESS {
-            fail(b"request begin");
-        }
-        driver.charges.requests_live += 1;
+        let (held, dma_direction) = if transmit {
+            (&mut loan.device_read, DmaDirection::DeviceRead)
+        } else {
+            (&mut loan.device_write, DmaDirection::DeviceWrite)
+        };
+        let dma = match *held {
+            Some(armed) => armed.dma,
+            None => {
+                let dma = io_dma_map(DMA_SLOT, loan.slot, driver.epoch, dma_direction)
+                    .unwrap_or_else(|_| fail(b"payload dma map"));
+                driver.charges.dma_live += 1;
+                if io_request_begin(DMA_SLOT, dma, submission.request_id) != ERR_SUCCESS {
+                    fail(b"request begin");
+                }
+                driver.charges.requests_live += 1;
+                *held = Some(ArmedMapping {
+                    dma,
+                    request_id: submission.request_id,
+                });
+                dma
+            }
+        };
         driver.charges.leases_live += 1;
         let slot = {
             let link = if transmit {
@@ -544,14 +561,6 @@ fn drain_requests(
                 &mut driver.rx
             };
             let Some(slot) = link.request_ids.iter().position(Option::is_none) else {
-                if io_request_settle(DMA_SLOT, dma, submission.request_id) != ERR_SUCCESS {
-                    fail(b"capacity request settle");
-                }
-                driver.charges.requests_live -= 1;
-                if io_dma_release(DMA_SLOT, dma) != ERR_SUCCESS {
-                    fail(b"capacity dma release");
-                }
-                driver.charges.dma_live -= 1;
                 driver.charges.leases_live -= 1;
                 refuse(
                     driver,
@@ -573,7 +582,6 @@ fn drain_requests(
                 .start(submission.request_id)
                 .unwrap_or_else(|_| fail(b"outstanding start"));
             link.frame_lengths[slot] = request.frame_len;
-            link.dma[slot] = Some(dma);
             link.request_ids[slot] = Some(submission.request_id);
             slot
         };
@@ -737,21 +745,10 @@ fn settle(
     let Some(request_id) = link.request_ids[slot].take() else {
         return false;
     };
-    let dma = link.dma[slot]
-        .take()
-        .unwrap_or_else(|| fail(b"missing virtio mapping"));
     // A transmit's device-visible length is the descriptor's, not the used
     // ring's: virtio reports zero written bytes for a device-read chain.
     let transferred = observed.unwrap_or(link.frame_lengths[slot]);
     link.frame_lengths[slot] = 0;
-    if io_request_settle(DMA_SLOT, dma, request_id) != ERR_SUCCESS {
-        fail(b"request settle");
-    }
-    charges.requests_live -= 1;
-    if io_dma_release(DMA_SLOT, dma) != ERR_SUCCESS {
-        fail(b"dma release");
-    }
-    charges.dma_live -= 1;
     link.outstanding
         .settle(request_id, STATUS_OK)
         .unwrap_or_else(|_| fail(b"settlement"));
@@ -774,18 +771,7 @@ fn settle_error(link: &mut LinkQueue<'_>, slot: usize, ready: u32, charges: &mut
     let Some(request_id) = link.request_ids[slot].take() else {
         return false;
     };
-    let Some(dma) = link.dma[slot].take() else {
-        return false;
-    };
     link.frame_lengths[slot] = 0;
-    if io_request_settle(DMA_SLOT, dma, request_id) != ERR_SUCCESS {
-        fail(b"error request settle");
-    }
-    charges.requests_live -= 1;
-    if io_dma_release(DMA_SLOT, dma) != ERR_SUCCESS {
-        fail(b"error dma release");
-    }
-    charges.dma_live -= 1;
     link.outstanding
         .settle(request_id, STATUS_DEVICE_ERROR)
         .unwrap_or_else(|_| fail(b"error settlement"));
@@ -830,6 +816,7 @@ fn reset(driver: &mut Driver<'_>, tx_ready: u32, rx_ready: u32, state_changed: u
     let rx_ids = driver.rx.request_ids;
     let tx = settle_all(&mut driver.tx, &mut driver.charges);
     let rx = settle_all(&mut driver.rx, &mut driver.charges);
+    release_mappings(&mut driver.loans, &mut driver.charges);
     let queued_tx = reset::settle_queued(&mut driver.tx.queue, &tx_ids, PAGE)
         .unwrap_or_else(|_| fail(b"queued tx reset"));
     let queued_rx = reset::settle_queued(&mut driver.rx.queue, &rx_ids, PAGE)
@@ -937,14 +924,6 @@ fn settle_all(link: &mut LinkQueue<'_>, charges: &mut Charges) -> usize {
             .settle(request_id, STATUS_RESET)
             .unwrap_or_else(|_| fail(b"reset settlement"));
         link.frame_lengths[slot] = 0;
-        if let Some(dma) = link.dma[slot].take() {
-            if io_request_settle(DMA_SLOT, dma, request_id) == ERR_SUCCESS {
-                charges.requests_live -= 1;
-            }
-            if io_dma_release(DMA_SLOT, dma) == ERR_SUCCESS {
-                charges.dma_live -= 1;
-            }
-        }
         charges.leases_live -= 1;
         link.queue
             .complete(
@@ -958,6 +937,24 @@ fn settle_all(link: &mut LinkQueue<'_>, charges: &mut Charges) -> usize {
         count += 1;
     }
     count
+}
+
+/// Settle and return every payload mapping. The device must already be
+/// quiesced: no published chain may still reach these IOVAs.
+fn release_mappings(loans: &mut [Option<LoanSlot>; DATA_LOANS], charges: &mut Charges) {
+    for loan in loans.iter_mut().flatten() {
+        for armed in [loan.device_read.take(), loan.device_write.take()]
+            .into_iter()
+            .flatten()
+        {
+            if io_request_settle(DMA_SLOT, armed.dma, armed.request_id) == ERR_SUCCESS {
+                charges.requests_live -= 1;
+            }
+            if io_dma_release(DMA_SLOT, armed.dma) == ERR_SUCCESS {
+                charges.dma_live -= 1;
+            }
+        }
+    }
 }
 
 fn refuse(driver: &mut Driver<'_>, transmit: bool, request_id: u64, status: u32, ready: u32) {
@@ -1012,7 +1009,12 @@ fn receive_resources() -> (
         }
         let lease = u64::from_le_bytes(message[..8].try_into().unwrap_or_else(|_| unreachable!()));
         let slot = slime_rt::capability_import().unwrap_or_else(|_| fail(b"payload loan import"));
-        *entry = Some(LoanSlot { lease, slot });
+        *entry = Some(LoanSlot {
+            lease,
+            slot,
+            device_read: None,
+            device_write: None,
+        });
     }
     (
         unsafe { core::slice::from_raw_parts_mut(bases[0] as *mut u8, PAGE as usize) },

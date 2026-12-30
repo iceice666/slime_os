@@ -5,7 +5,7 @@ item :: s.Item = (h.task "01a2c290-df95-733c-8a0c-4ada86a350ba" "link-mapping-re
   "The virtio-net driver reuses its root DMA mappings across frames"
   "For each frame, the virtio-net driver asks the root to map, begin, settle and release a payload page. network-service lends it the same 8 pages for the whole run. One `sel4-io-tcp-buffers` boot on main made 2636 device-read mappings for 2636 frames. A promise requires those two numbers to be equal, so no driver that reuses a mapping can meet it.")
   with {
-    intent = #planned;
+    intent = #active;
     supersedes = {
       "01a1b49c-acf0-718c-841e-41ba17abdebc";
       "01a1b49c-acf0-718c-841e-41bc28660252";
