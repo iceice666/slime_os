@@ -236,6 +236,7 @@ import zenoh_service_component_exam
 import zenoh_service_fault_exam
 import zenoh_service_hostile_exam
 import zenoh_service_four_exam
+import zenoh_service_chunks_exam
 import zenoh_service_peer_exam
 import zenoh_grants_table_exam
 import zenoh_limits_exam
@@ -5886,6 +5887,45 @@ def service_four_main(controls_only: bool) -> int:
     return 0
 
 
+SERVICE_CHUNKS_CONTROLS = 64
+CHUNKS_LINE = re.compile(r"^\[(?:zenoh-service|zenoh-chunks-peer|alpha|beta)\] ")
+
+
+def service_chunks_main(controls_only: bool) -> int:
+    """The composition that moves one sample of 8176 bytes in two chunks. The facts are read first. The arm then boots the
+    image under QEMU, and the judge reads the lines of the service, the peer and the two holders."""
+    exam = zenoh_service_chunks_exam
+    try:
+        refusals = exam.fact_controls() + exam.controls()
+        if refusals != SERVICE_CHUNKS_CONTROLS:
+            fail(f"service-chunks: {refusals} controls, the checker pins {SERVICE_CHUNKS_CONTROLS}")
+        if controls_only:
+            print(f"zenoh profile 0 service-chunks judge: refused {refusals} corrupted inputs")
+            return 0
+        cases = exam.check_facts()
+    except exam.ChunksExamError as error:
+        fail(f"service-chunks: {error}")
+    with tempfile.TemporaryDirectory() as scratch:
+        transcript = _Path(scratch) / "transcript.txt"
+        arm = subprocess.run(
+            [_sys.executable, str(ROOT / "scripts" / "check" / "check-sel4-io-network-plane.py"), "--arm", "zenoh-service-chunks", "--transcript", str(transcript)],
+            cwd=ROOT, capture_output=True, text=True, env={**_os.environ},
+        )
+        if arm.returncode != 0:
+            _sys.stderr.write((arm.stdout + arm.stderr)[-4000:])
+            fail(f"service-chunks: the zenoh-service-chunks arm exited {arm.returncode}")
+        lines = [line.strip() for line in transcript.read_text(encoding="utf-8").splitlines() if CHUNKS_LINE.match(line.strip())]
+    try:
+        moved, agreeing = exam.judge(lines)
+    except exam.ChunksExamError as error:
+        fail(f"service-chunks: {error}")
+    observed = cases + moved + agreeing
+    print(f"[zenoh-profile0] slice=service-chunks cases={observed} refusals={refusals} controls={refusals}")
+    devloop_observations.record(casesObserved=observed, negativeControlsRefused=refusals)
+    print("zenoh profile 0 service-chunks check: one sample of 8176 bytes moved in two chunks, and the publisher, the subscriber and the peer agree on its length and SHA-256")
+    return 0
+
+
 SERVICE_FAULT_CONTROLS = 66
 FAULT_LINE = re.compile(r"^\[(?:zenoh-service|zenoh-peer|victim|zenoh-supervisor)\] ")
 
@@ -7302,7 +7342,7 @@ def linkstate_main(controls_only: bool) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--slice", choices=(*JUDGES, "composition", "xcheck", "stock", "links", "undeclare", "wildcard", "liveliness", "queries", "tokens", "rmw", "rmw-graph", "rmw-link", "rmw-data", "rmw-data-link", "rmw-client", "rmw-router-link", "rmw-graph-client", "limits-honor", "counts", "heap-wiring", "rmw-service", "rmw-service-link", "rmw-caller", "rmw-durability", "rmw-durability-link", "rmw-link-caller", "rmw-router-forward", "rmw-router-decoder", "rmw-router-session", "rmw-router-link-forward", "rmw-router-pair", "rmw-shared-io", "rmw-client-put", "rmw-graph-put", "rmw-graph-token", "rmw-graph-interest", "rmw-graph-match", "rmw-leb64", "rmw-token", "rmw-entity", "rmw-nodes", "rmw-topics", "rmw-live", "rmw-discover", "rmw-parity-live", "rmw-component", "rmw-peer", "rmw-booted", "router-boot", "subscribers", "qos", "congestion", "priorities", "best-effort", "send-window", "lanes", "link-limits-v3", "grants", "client", "client-v2", "client-v2-io", "client-v2-wire", "client-wire", "client-io", "client-abort", "grants-table", "grants-reader", "server", "server-v2", "grading", "limits", "service-component", "service-booted", "service-peer", "service-four", "service-fault", "service-hostile", "router", "router-link", "close-full", "scouting", "linkstate", "stack-boot", "stack-compositions", "reclaim-release", "service", "service-link", "service-ranges", "service-receive", "service-send", "stored-subscription", "holder-fault", "service-stack", "link-v3-reader", "lost-holder", "tls-dependency", "serial-frame", "serial-link", "serial-device", "serial-acceptor", "lease-start"), required=True)
+    parser.add_argument("--slice", choices=(*JUDGES, "composition", "xcheck", "stock", "links", "undeclare", "wildcard", "liveliness", "queries", "tokens", "rmw", "rmw-graph", "rmw-link", "rmw-data", "rmw-data-link", "rmw-client", "rmw-router-link", "rmw-graph-client", "limits-honor", "counts", "heap-wiring", "rmw-service", "rmw-service-link", "rmw-caller", "rmw-durability", "rmw-durability-link", "rmw-link-caller", "rmw-router-forward", "rmw-router-decoder", "rmw-router-session", "rmw-router-link-forward", "rmw-router-pair", "rmw-shared-io", "rmw-client-put", "rmw-graph-put", "rmw-graph-token", "rmw-graph-interest", "rmw-graph-match", "rmw-leb64", "rmw-token", "rmw-entity", "rmw-nodes", "rmw-topics", "rmw-live", "rmw-discover", "rmw-parity-live", "rmw-component", "rmw-peer", "rmw-booted", "router-boot", "subscribers", "qos", "congestion", "priorities", "best-effort", "send-window", "lanes", "link-limits-v3", "grants", "client", "client-v2", "client-v2-io", "client-v2-wire", "client-wire", "client-io", "client-abort", "grants-table", "grants-reader", "server", "server-v2", "grading", "limits", "service-component", "service-booted", "service-peer", "service-four", "service-chunks", "service-fault", "service-hostile", "router", "router-link", "close-full", "scouting", "linkstate", "stack-boot", "stack-compositions", "reclaim-release", "service", "service-link", "service-ranges", "service-receive", "service-send", "stored-subscription", "holder-fault", "service-stack", "link-v3-reader", "lost-holder", "tls-dependency", "serial-frame", "serial-link", "serial-device", "serial-acceptor", "lease-start"), required=True)
     parser.add_argument("--controls-only", action="store_true")
     arguments = parser.parse_args()
     if arguments.slice == "composition":
@@ -7477,6 +7517,8 @@ def main() -> int:
         return service_send_main(arguments.controls_only)
     if arguments.slice == "server-v2":
         return server_v2_main(arguments.controls_only)
+    if arguments.slice == "service-chunks":
+        return service_chunks_main(arguments.controls_only)
     if arguments.slice == "limits-honor":
         return limits_honor_main(arguments.controls_only)
     if arguments.slice == "service-receive":
