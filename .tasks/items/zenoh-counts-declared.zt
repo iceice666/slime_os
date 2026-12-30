@@ -5,6 +5,7 @@ item :: s.Item = (h.task "01a2c658-2aea-7584-b1ce-1d4ce8e0f625" "zenoh-counts-de
   "The aggregate check classifies the two Zenoh count knobs as closure-declared"
   "`check-system-image-aggregate.py` classifies `SLIME_ZENOH_HOLDERS` and `SLIME_ZENOH_ROWS` in a pending set, so that the builder could read them before any build script quoted them. The builder now quotes both. A name left in the pending set is a defect, and the set was meant to go once the builder read the names. This item moves both names into `CLOSURE_DECLARED`, which the check holds to the closure builder, and deletes the pending set.")
   with {
+    intent = #active;
     depends = { "01a2c606-1161-774d-98fe-6f5a34ee9beb"; };
     supersedes = { "01a2c606-1161-774d-98fe-6f5a34ee9beb/the-pending-set-holds-the-two-names"; };
     owns = {
