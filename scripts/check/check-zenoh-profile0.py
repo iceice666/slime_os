@@ -7139,8 +7139,21 @@ SERIAL_ACCEPTOR_CASES = 5
 SERIAL_ACCEPTOR_CONTROLS = 79
 
 
-PAYLOAD_CASES = 14
-PAYLOAD_CONTROLS = 10
+PAYLOAD_CASES = 18
+PAYLOAD_CONTROLS = 13
+PAYLOAD_TESTS = ("zenoh_link_limits_v3::the_service_follows_its_payload",)
+assert len(PAYLOAD_TESTS) == 1
+
+
+def run_payload() -> list[str]:
+    """The library's test of the link the service builds for each payload, run alone by name."""
+    stdout, output = cargo_tests((PAYLOAD_TESTS[0], "--exact"), {**_os.environ})
+    passed = tests_passed(output)
+    missing = [name for name in PAYLOAD_TESTS if name not in passed]
+    if missing:
+        fail(f"payload: the exam's test did not run and pass: {', '.join(missing)}")
+    # The test prints through the library's `line` helper, which puts `linkv3` in front of its text.
+    return [line[len("linkv3 "):] for line in exam_lines(stdout) if line.startswith("linkv3 follows ")]
 
 
 def payload_main(controls_only: bool) -> int:
@@ -7165,7 +7178,7 @@ def payload_main(controls_only: bool) -> int:
         print(f"zenoh profile 0 payload judge: refused {refused_controls} corrupted file sets")
         return 0
     try:
-        cases = exam.check_all()
+        cases = exam.check_all() + exam.judge_follows(run_payload())
     except exam.PayloadError as error:
         fail(f"payload: {error}")
     print(f"[zenoh-profile0] slice=payload cases={cases} controls={refused_controls}")

@@ -47,6 +47,31 @@ ABSENT: tuple[facts.Fact, ...] = (("heap-literal", LIB, r"^\s*heap_bytes: 75_123
 
 REFUSAL = "positive integer"
 
+# The configuration the service builds for each payload, run by a Rust test of the library. `service(payload)` must hold the payload it
+# is given and a heap equal to the arithmetic of the lane limits: two notices for each of the 4 samples the owner may hold and one
+# message in progress, each message being the payload, the key, the attachment, the five fixed bytes and the two length fields. The
+# arithmetic is written again here, so the Rust is not trusted to judge itself.
+TEST = "zenoh_link_limits_v3::the_service_follows_its_payload"
+PAYLOADS = (12, 8176, 65536, 4194304)
+OUTSTANDING, NOTICES_PER_SAMPLE, KEY_BYTES, ATTACHMENT_BYTES, FIXED_BYTES = 4, 2, 129, 33, 5
+
+
+def leb_bytes(value: int) -> int:
+    count = 1
+    while value >= 128:
+        value >>= 7
+        count += 1
+    return count
+
+
+def heap_for(payload: int) -> int:
+    message = payload + KEY_BYTES + ATTACHMENT_BYTES + FIXED_BYTES + leb_bytes(KEY_BYTES) + leb_bytes(payload)
+    return (NOTICES_PER_SAMPLE * OUTSTANDING + 1) * message
+
+
+def good_follow_lines() -> list[str]:
+    return [f"follows {payload} {payload} {heap_for(payload)} {heap_for(payload)}" for payload in PAYLOADS]
+
 
 def _manifest(sample: object = 8176, instance: str = "zenoh-service") -> dict:
     entry: dict = {"name": instance, "zenohLimits": {"holders": 4, "sampleBytes": sample}}
@@ -63,8 +88,8 @@ MALFORMED = (
     ("a sample size that is a boolean", _manifest(True)),
     ("no sample size", _manifest(None)),
 )
-CASES = len(FACTS) + len(ABSENT) + len(ACCEPTED) + len(MALFORMED)
-CONTROLS = len(FACTS) + len(ABSENT) + 2
+CASES = len(FACTS) + len(ABSENT) + len(ACCEPTED) + len(MALFORMED) + len(PAYLOADS)
+CONTROLS = len(FACTS) + len(ABSENT) + 2 + 3
 
 
 class PayloadError(Exception):
@@ -126,7 +151,27 @@ def refusals(function=None) -> int:
     return len(MALFORMED)
 
 
+def judge_follows(lines: list[str]) -> int:
+    """The lines the test of the library printed for each payload. The service holds the payload it is given and the heap the
+    arithmetic requires. The heap at 8176 is the 75123 bytes the old constant wrote."""
+    _need_equal(heap_for(8176), 75123, "the arithmetic does not give the heap the old constant wrote for 8176 bytes")
+    want = good_follow_lines()
+    if len(lines) != len(want):
+        raise PayloadError(f"payload: the test printed {len(lines)} lines, the exam requires {len(want)}")
+    for index, (line, expected) in enumerate(zip(lines, want, strict=True)):
+        if line != expected:
+            raise PayloadError(f"payload: line {index} is {line!r}, the exam requires {expected!r}")
+    return len(want)
+
+
+def _need_equal(found: int, wanted: int, message: str) -> None:
+    if found != wanted:
+        raise PayloadError(f"{message}: {found} is not {wanted}")
+
+
 def check_all() -> int:
+    """The declarations and the builder function. The test of the library is run by the slice, which passes its lines to
+    `judge_follows`."""
     return check_facts() + check_function() + refusals()
 
 
@@ -150,6 +195,18 @@ def controls() -> int:
             refused += 1
             continue
         raise PayloadError(f"control: the exam accepted {name} put back")
+    good = good_follow_lines()
+    for label, lines in (
+        ("a link that ignores its payload", [f"follows {p} 8176 {heap_for(8176)} {heap_for(8176)}" for p in PAYLOADS]),
+        ("a heap that is not the arithmetic's", [f"follows {p} {p} 75123 75123" for p in PAYLOADS]),
+        ("a transcript with a payload missing", good[:-1]),
+    ):
+        try:
+            judge_follows(lines)
+        except PayloadError:
+            refused += 1
+            continue
+        raise PayloadError(f"control: the exam accepted {label}")
     for label, wrong, check in (
         ("a function that exports no sample size", lambda manifest: {}, check_function),
         ("a function that accepts every manifest", lambda manifest: {KNOB: "8176"}, refusals),
