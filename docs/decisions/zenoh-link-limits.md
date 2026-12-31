@@ -85,6 +85,10 @@ The three pinned configurations:
 | stack | 16384 | 32768 | 32768 |
 | reassembly timeout / heap | 0 / 0 | 0 / 0 | 5000 ms / 149004 |
 
+The Zenoh service declares a fourth configuration, `SERVICE` in `components/lib/src/zenoh_link_limits_v3.rs`. It is a heap
+link with a 2048-byte batch, an 8176-byte payload, 2 keys and 2 subscribers, a 75123-byte heap and a 65536-byte stack. The
+component joins fragments in that heap. This page pins the three configurations above and does not pin `SERVICE`.
+
 `large` and `heap` are examples of what the contract admits. Their numbers are mine and no workload backs
 them; the exam pins them so the host tests have something exact to build, and changing one means
 re-admitting the item.

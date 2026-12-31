@@ -5,20 +5,23 @@ moves them. It describes no current behavior beyond the inventory. The work item
 
 ## Conclusion
 
-A sample of the service is at most 12 bytes, and five layers fix that size. A 13-byte sample needs a change in the core, the
+When this plan was written, a sample of the service was at most 12 bytes, and five layers fixed that size. A 13-byte sample needs a change in the core, the
 service, the link configuration and the limits record. The holder wire stops at 4080 bytes, so it needs a change only
 above that.
 
-The link library supports larger samples: a link in heap mode reassembles fragments. The service does not use it, because
-`SERVICE` declares a fixed link of 12 bytes. The core cannot take a larger sample or a heap-mode link at all.
+The link library supports larger samples: a link in heap mode reassembles fragments. At that time the service did not use
+it, because `SERVICE` declared a fixed link of 12 bytes, and the core could not take a larger sample or a heap-mode link.
+
+The work below is merged. The service holds samples of 8176 bytes over a heap link, and a version 2 holder moves one in two
+chunks. The table that follows names the layers as the plan found them. The inventory states the values on `main`.
 
 | Layer | What fixes the size | Where |
 |---|---|---|
-| Core | `Sample<P>` holds `[u8; P]` inline, and `Core::new` requires `P == params.bounds.payload` and refuses `params.fragments` | `components/lib/src/zenoh_service.rs` |
-| Service | `PAYLOAD` is 12 and sizes `Core`, `OverLink` and the `Link` type | `components/services/zenoh-service/src/main.rs` |
-| Link configuration | `SERVICE.lanes.limits.payload_bytes` is 12 in a fixed link | `components/lib/src/zenoh_link_limits_v3.rs` |
-| Limits record | `Limits::honored_by` requires `ring_slots` and `sample_bytes` to equal the ceilings | `components/proto/src/zenoh_service_limits.rs` |
-| Holder transfer | One 4096-byte data page carries a sample of at most 4080 bytes | `contracts/zenoh-service-client/v1` |
+| Core | `Sample<P>` held `[u8; P]` inline, and `Core::new` required `P == params.bounds.payload` and refused `params.fragments`. The core no longer takes `P`. Each ring slot owns one cell of an arena the caller lends | `components/lib/src/zenoh_service.rs` |
+| Service | `PAYLOAD` was 12 and sizes `Core`, `OverLink` and the `Link` type. It is 8176 | `components/services/zenoh-service/src/main.rs` |
+| Link configuration | `SERVICE.lanes.limits.payload_bytes` was 12 in a fixed link. It is 8176 in a heap link | `components/lib/src/zenoh_link_limits_v3.rs` |
+| Limits record | `Limits::honored_by` required `ring_slots` and `sample_bytes` to equal the ceilings. It now requires `sample_bytes` at most and `ring_slots` equal | `components/proto/src/zenoh_service_limits.rs` |
+| Holder transfer | One 4096-byte data page carries a sample of at most 4080 bytes in version 1. Version 2 moves 8176 bytes in two chunks | `contracts/zenoh-service-client/v1`, `v2` |
 
 ## Inventory
 
@@ -28,13 +31,13 @@ a value that stays in the component, and the reason is in the last column.
 
 | Value | Now | Where | Owner after | Note |
 |---|---|---|---|---|
-| `HOLDERS` | 4 | `main.rs` | build ceiling, generation declares at most | Sizes `Core`, `Server`, rosters and name tables. |
-| `ROWS` | 6 | `main.rs` | build ceiling, generation declares at most | Also sizes `TABLE_BYTES` and `PAGE_ROWS`. |
+| `HOLDERS` | 4 by default | `main.rs` | manifest: the `holders` of the `zenohLimits` of the service instance | Sizes `Core`, `Server`, rosters and name tables. The closure builder exports it as `SLIME_ZENOH_HOLDERS`. |
+| `ROWS` | 6 by default | `main.rs` | manifest: the length of `zenohGrants` | Also sizes `TABLE_BYTES`. `PAGE_ROWS` stays 6. The closure builder exports it as `SLIME_ZENOH_ROWS`. |
 | `SLOTS` | 4 | `main.rs` | build ceiling, generation declares at most | Equal to the record now, because the core fixes it. |
-| `PAYLOAD` | 12 | `main.rs` | link, then generation | A second literal 12 is `SERVICE.payload_bytes`. `CEILINGS.sample_bytes`, `Core`, `OverLink`, the `Link` type and `holders.rs` use the constant. |
-| `STACK_BYTES` | 49152 | `main.rs` | link | Repeated in `SERVICE.stack_bytes`. |
+| `PAYLOAD` | 8176 | `main.rs` | link, then generation | A second literal 8176 is `SERVICE.payload_bytes`. `CEILINGS.sample_bytes`, `Core`, `OverLink`, the `Link` type and `holders.rs` use the constant. |
+| `STACK_BYTES` | 65536 | `main.rs` | link | Repeated in `SERVICE.stack_bytes`. |
 | `CEILINGS.local_subscriptions` | 3 | `main.rs` | link | Repeated in `SERVICE.local_subscriptions`. |
-| `Link` type arguments | 514, 2, 5, 129, 12, 8, 4 | `main.rs` | build | Repeat `SERVICE` by hand. `with_params` refuses a mismatch at start. |
+| `Link` type arguments | 2048, 2, 5, 129, 0, 8, 4 | `main.rs` | build | Repeat `SERVICE` by hand. `with_params` refuses a mismatch at start. |
 | `max_keys`, `max_subscribers`, `outstanding_samples` | 2, 2, 4 | `zenoh_link_limits_v3.rs` | link | Already one place. |
 | `local_subscriptions` | 3 | `zenoh_link_limits_v3.rs` | link | Already one place. |
 | `zid` | `[0xb2; 8]` | `main.rs` | generation | The peer sees it. Two services would collide. |
@@ -77,6 +80,9 @@ transfer. A work item is named here only after it exists.
 
 Lane B starts with the client contract and the adapter at once. Its server half waits for A1, because
 `zenoh_service_server.rs` is written over `Core<P>`. A booted exchange of a sample above 12 bytes also needs A4.
+
+State on `main`: A1 to A4 and B1 are merged. A booted exchange of 8176 bytes in two chunks has run under QEMU. A5 is done for
+`HOLDERS` and `ROWS`, which the closure builder reads from the manifest. I did not check the other values marked `generation`.
 
 ## Known limits of this plan
 
