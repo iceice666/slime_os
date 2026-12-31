@@ -210,6 +210,8 @@ def mutations() -> list[tuple[str, object]]:
         ("a count of chunks with a space before the semicolon", lambda t: t.replace("laterChunkBytes :: Int = 4096;\n", "laterChunkBytes :: Int = 4096;\nmaxChunks :: Int = 2 ;\n")),
         ("a count of chunks with two spaces before the colons", lambda t: t.replace("laterChunkBytes :: Int = 4096;\n", "laterChunkBytes :: Int = 4096;\nmaxChunks  :: Int = 2;\n")),
         ("a sample bound stated as an expression", lambda t: t.replace("laterChunkBytes :: Int = 4096;\n", "laterChunkBytes :: Int = 4096;\nmaxSampleBytes :: Int = 1024 * 1024;\n")),
+        ("a required constant commented out", _edit("queueSlots :: Int = 4;", "-- queueSlots :: Int = 4;")),
+        ("a count of chunks stated after an indent", lambda t: t.replace("laterChunkBytes :: Int = 4096;\n", "laterChunkBytes :: Int = 4096;\n  maxChunks :: Int = 2;\n")),
         ("a cap under a name the judge does not list", lambda t: t.replace("laterChunkBytes :: Int = 4096;\n", "laterChunkBytes :: Int = 4096;\nlargestSample :: Int = 8176;\n")),
         ("chunk 0 that ignores the header", _edit("firstChunkBytes :: Int = 4080;", "firstChunkBytes :: Int = 4096;")),
         ("a later chunk that leaves the page unfilled", _edit("laterChunkBytes :: Int = 4096;", "laterChunkBytes :: Int = 4080;")),
@@ -354,4 +356,4 @@ def all_controls() -> int:
 
 # What the admitted item fixes. Both counts are exact, and the checker pins them as well.
 PINNED_CASES = 32
-PINNED_CONTROLS = 78
+PINNED_CONTROLS = 80

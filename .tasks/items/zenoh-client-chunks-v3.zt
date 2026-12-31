@@ -55,13 +55,13 @@ item :: s.Item = (h.task "01a2ca60-6cb1-7377-a694-1205b2d5af3b" "zenoh-client-ch
         "`components/proto/src/zenoh_service_client_v3.rs` equals the generator's output byte for byte. Eleven edits are each refused, among them a cap added to the file."
         { "zenoh_service_client_v3_check"; };
       h.req "controls-are-refused"
-        "The judge refuses 78 corruptions before it checks the generated file. They are 62 edits of the schema, 5 samples the chunk plan refuses and 11 edits of the generated file."
+        "The judge refuses 80 corruptions before it checks the generated file. They are 64 edits of the schema, 5 samples the chunk plan refuses and 11 edits of the generated file."
         { "zenoh_service_client_v3_check"; };
     };
     acceptance = {
       h.observedWhere "zenoh_service_client_v3_check" {
         h.count "casesObserved" 32;
-        h.count "negativeControlsRefused" 78;
+        h.count "negativeControlsRefused" 80;
       };
     };
   };
