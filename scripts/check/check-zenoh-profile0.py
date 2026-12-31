@@ -217,6 +217,7 @@ import zenoh_client_exam
 import zenoh_client_v2_exam
 import zenoh_client_v2_io_exam
 import zenoh_client_v2_wire_exam
+import zenoh_client_v3_exam
 import zenoh_client_abort_exam
 import zenoh_client_io_exam
 import zenoh_client_wire_exam
@@ -5152,6 +5153,31 @@ def client_v2_main(controls_only: bool) -> int:
     return 0
 
 
+def client_v3_main(controls_only: bool) -> int:
+    exam = zenoh_client_v3_exam
+    try:
+        refused_controls = exam.all_controls()
+        cases = len(exam.facts())
+    except exam.ChunkError as error:
+        fail(str(error))
+    if cases != exam.PINNED_CASES:
+        fail(f"client-v3: the exam judges {cases} facts, the checker pins {exam.PINNED_CASES}")
+    if refused_controls != exam.PINNED_CONTROLS:
+        fail(f"client-v3: {refused_controls} controls, the checker pins {exam.PINNED_CONTROLS}")
+    if controls_only:
+        print(f"zenoh profile 0 client-v3 judge: refused {refused_controls} corrupted schemas and generated files")
+        return 0
+    # The generated constants are the implementation's, so the recipe fails until they land.
+    try:
+        exam.check_generated()
+    except exam.ChunkError as error:
+        fail(str(error))
+    print(f"[zenoh-profile0] slice=client-v3 cases={cases} controls={refused_controls}")
+    devloop_observations.record(casesObserved=cases, negativeControlsRefused=refused_controls)
+    print("zenoh profile 0 client-v3 check: a sample moves in as many chunks of the 4096-byte page as it needs, the schema states no cap, and the constants are the generated ones")
+    return 0
+
+
 CLIENT_WIRE_TEST = "every_record_encodes_to_the_layout_and_decodes_back"
 
 
@@ -7399,7 +7425,7 @@ def linkstate_main(controls_only: bool) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--slice", choices=(*JUDGES, "composition", "xcheck", "stock", "links", "undeclare", "wildcard", "liveliness", "queries", "tokens", "rmw", "rmw-graph", "rmw-link", "rmw-data", "rmw-data-link", "rmw-client", "rmw-router-link", "rmw-graph-client", "limits-honor", "counts", "heap-wiring", "rmw-service", "rmw-service-link", "rmw-caller", "rmw-durability", "rmw-durability-link", "rmw-link-caller", "rmw-router-forward", "rmw-router-decoder", "rmw-router-session", "rmw-router-link-forward", "rmw-router-pair", "rmw-shared-io", "rmw-client-put", "rmw-graph-put", "rmw-graph-token", "rmw-graph-interest", "rmw-graph-match", "rmw-leb64", "rmw-token", "rmw-entity", "rmw-nodes", "rmw-topics", "rmw-live", "rmw-discover", "rmw-parity-live", "rmw-component", "rmw-peer", "rmw-booted", "router-boot", "router-pair-boot", "subscribers", "qos", "congestion", "priorities", "best-effort", "send-window", "lanes", "link-limits-v3", "grants", "client", "client-v2", "client-v2-io", "client-v2-wire", "client-wire", "client-io", "client-abort", "grants-table", "grants-reader", "server", "server-v2", "grading", "limits", "service-component", "service-booted", "service-peer", "service-four", "service-chunks", "service-fault", "service-hostile", "router", "router-link", "close-full", "scouting", "linkstate", "stack-boot", "stack-compositions", "reclaim-release", "service", "service-link", "service-ranges", "service-receive", "service-send", "stored-subscription", "holder-fault", "service-stack", "link-v3-reader", "lost-holder", "tls-dependency", "serial-frame", "serial-link", "serial-device", "serial-acceptor", "lease-start"), required=True)
+    parser.add_argument("--slice", choices=(*JUDGES, "composition", "xcheck", "stock", "links", "undeclare", "wildcard", "liveliness", "queries", "tokens", "rmw", "rmw-graph", "rmw-link", "rmw-data", "rmw-data-link", "rmw-client", "rmw-router-link", "rmw-graph-client", "limits-honor", "counts", "heap-wiring", "rmw-service", "rmw-service-link", "rmw-caller", "rmw-durability", "rmw-durability-link", "rmw-link-caller", "rmw-router-forward", "rmw-router-decoder", "rmw-router-session", "rmw-router-link-forward", "rmw-router-pair", "rmw-shared-io", "rmw-client-put", "rmw-graph-put", "rmw-graph-token", "rmw-graph-interest", "rmw-graph-match", "rmw-leb64", "rmw-token", "rmw-entity", "rmw-nodes", "rmw-topics", "rmw-live", "rmw-discover", "rmw-parity-live", "rmw-component", "rmw-peer", "rmw-booted", "router-boot", "router-pair-boot", "subscribers", "qos", "congestion", "priorities", "best-effort", "send-window", "lanes", "link-limits-v3", "grants", "client", "client-v2", "client-v3", "client-v2-io", "client-v2-wire", "client-wire", "client-io", "client-abort", "grants-table", "grants-reader", "server", "server-v2", "grading", "limits", "service-component", "service-booted", "service-peer", "service-four", "service-chunks", "service-fault", "service-hostile", "router", "router-link", "close-full", "scouting", "linkstate", "stack-boot", "stack-compositions", "reclaim-release", "service", "service-link", "service-ranges", "service-receive", "service-send", "stored-subscription", "holder-fault", "service-stack", "link-v3-reader", "lost-holder", "tls-dependency", "serial-frame", "serial-link", "serial-device", "serial-acceptor", "lease-start"), required=True)
     parser.add_argument("--controls-only", action="store_true")
     parser.add_argument("--save", type=_Path, help="with --slice service-chunks: save the transcript the judge reads into this new directory")
     parser.add_argument("--replay", type=_Path, help="with --slice service-chunks: judge a saved transcript; builds and boots nothing")
@@ -7528,6 +7554,8 @@ def main() -> int:
         return client_v2_wire_main(arguments.controls_only)
     if arguments.slice == "client-v2":
         return client_v2_main(arguments.controls_only)
+    if arguments.slice == "client-v3":
+        return client_v3_main(arguments.controls_only)
     if arguments.slice == "client-wire":
         return client_wire_main(arguments.controls_only)
     if arguments.slice == "client-io":
