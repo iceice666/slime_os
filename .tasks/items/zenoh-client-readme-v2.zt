@@ -1,0 +1,26 @@
+s ::= import "./schema.zt";
+h ::= import "./helpers.zt";
+
+item :: s.Item = (h.task "01a2c806-2d94-7291-bf52-ad34a736bee2" "zenoh-client-readme-v2" "zenoh-service-client"
+  "The Zenoh service client README points at version 2 of the protocol"
+  "contracts/zenoh-service-client/README.md describes version 1 only. It says a sample is at most 4080 bytes and that the holder with a larger sample is outside the version. The directory holds a v2 schema that moves a sample of up to 8176 bytes in two chunks, and the service and the holder adapter speak it. A reader of the README finds no pointer to v2. The architecture page already states the chunked protocol. The README edit was held out of the documentation PR for version 2, because it is implementation class and no active item owned that path.")
+  with {
+    owns = {
+      "contracts/zenoh-service-client/README.md";
+    };
+    nonGoals = {
+      h.nonGoal "A change to contracts/zenoh-service-client/v1 or v2. The README describes the schemas as they stand." h.agentDefault;
+      h.nonGoal "A check of the README's statements against the schemas. docs_check reads the links and command references of every markdown file under contracts/, and nothing reads its prose. docs_check also passes while the README lacks the pointer, so the human acceptance readme-read is what separates the item done from the item not started." h.agentDefault;
+    };
+    requirements = {
+      h.req "the-readme-points-at-version-2"
+        "contracts/zenoh-service-client/README.md says that version 2 moves one sample of up to 8176 bytes in two chunks of the 4096-byte data page, links to v2/schema.zt, and says that version 1 keeps its limit of 4080 bytes. It names the two recipes that judge version 2, zenoh_service_client_v2_check and zenoh_service_client_v2_wire_check. Every link and command reference in it resolves."
+        { "docs_check"; "readme-read"; };
+    };
+    acceptance = {
+      h.observed "docs_check";
+      h.human "readme-read"
+        "Read contracts/zenoh-service-client/README.md on main. Does it say that version 2 moves a sample of up to 8176 bytes in two chunks, link to v2/schema.zt, say that version 1 keeps its limit of 4080 bytes, and name the recipes zenoh_service_client_v2_check and zenoh_service_client_v2_wire_check? Answer yes only if all four hold. Note the commit.";
+    };
+  };
+item
