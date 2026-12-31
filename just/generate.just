@@ -50,6 +50,12 @@ zenoh_service_client_gen:
 zenoh_service_client_v2_gen:
     python3 scripts/generate/generate-zenoh-service-client-v2-bindings.py
 
+# Renders the constants of contracts/zenoh-service-client/v3 as components/proto/src/zenoh_service_client_v3.rs.
+# The client v3 exam requires the committed file to equal this output byte for byte.
+[group('generate')]
+zenoh_service_client_v3_gen:
+    python3 scripts/generate/generate-zenoh-service-client-v3-bindings.py
+
 # Renders the wire records of contracts/zenoh-service-client/v2 as components/proto/src/zenoh_service_client_v2_wire.rs.
 # The v2 wire exam requires the committed file to equal this output byte for byte.
 [group('generate')]
