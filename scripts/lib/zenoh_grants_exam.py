@@ -46,6 +46,10 @@ LIMITS = (3, 4, 12, 129, 3)
 
 # The arithmetic of the contract, written again here from its comments so a change to either shows.
 SLOT_OVERHEAD, ROW_OVERHEAD, HOLDER_OVERHEAD, SERVICE_FIXED = 32, 48, 64, 1024
+# The sample bound: the old 1 MiB, or the widest value a 4-byte field holds (`zenoh-sample-unbounded`). The exam reads which one
+# the schema states, so it holds before and after the change.
+SAMPLE_BOUNDS = (1048576, 4294967295)
+SAMPLE_BOUND = int(re.search(r"^maxSampleBytes :: Int = (\d+);", SCHEMA.read_text(encoding="utf-8"), re.M).group(1))
 
 
 class GrantsError(Exception):
@@ -140,7 +144,7 @@ def cases() -> list[tuple[str, str, bool]]:
         ("zero ring slots", record(slots=0), False),
         ("65536 ring slots", record(slots=65536), False),
         ("a zero-byte sample", record(sample=0), False),
-        ("a sample one over 1048576 bytes", record(sample=1048577), False),
+        (f"a sample one over {SAMPLE_BOUND} bytes", record(sample=SAMPLE_BOUND + 1), False),
         ("a zero-byte key bound", record(key_bytes=0), False),
         ("a key bound over 65535", record(key_bytes=65536), False),
         ("zero local subscriptions", record(local=0), False),
@@ -176,7 +180,7 @@ def cases() -> list[tuple[str, str, bool]]:
     # Each upper bound is also held from the accepting side: the record at the bound is taken.
     out += [
         ("65535 ring slots with the stack they need", record(slots=65535), True),
-        ("a sample of exactly 1048576 bytes", record(sample=1048576), True),
+        (f"a sample of exactly {SAMPLE_BOUND} bytes", record(sample=SAMPLE_BOUND), True),
         ("a key bound of exactly 65535", record(key_bytes=65535), True),
         ("65535 local subscriptions", record(local=65535), True),
     ]
@@ -207,7 +211,7 @@ SCHEMA_MUTATIONS = (
 # the real one takes: (label, text removed, text put in its place, times it appears, the case that flips).
 BOUND_MUTATIONS = (
     ("a contract whose ring slots bound is exclusive", "ringSlots <= maxCount", "ringSlots < maxCount", 2, "65535 ring slots with the stack they need"),
-    ("a contract whose sample bytes bound is exclusive", "sampleBytes <= maxSampleBytes", "sampleBytes < maxSampleBytes", 2, "a sample of exactly 1048576 bytes"),
+    ("a contract whose sample bytes bound is exclusive", "sampleBytes <= maxSampleBytes", "sampleBytes < maxSampleBytes", 2, f"a sample of exactly {SAMPLE_BOUND} bytes"),
     ("a contract whose key bytes bound is exclusive", "keyBytes <= maxKeyBytes", "keyBytes < maxKeyBytes", 2, "a key bound of exactly 65535"),
     ("a contract whose local subscriptions bound is exclusive", "localSubscriptions <= maxCount", "localSubscriptions < maxCount", 1, "65535 local subscriptions"),
 )
