@@ -425,8 +425,9 @@ a number of rows. `graph_runtime/services.rs` has its own branch for it, because
 not served. The service reads the record before the rows and refuses to start when a limit is above what it was built to
 hold, or when the ring depth is not equal to it (`Limits::honored_by`). The ring depth is a constant of the core's type, so
 a smaller declaration cannot be enforced. Every other limit may be below its ceiling, and the service accepts it. The
-service does not yet size its cells from the declaration: `main.rs` builds its ceilings with a sample size of 12 bytes,
-the session's payload bound, so a smaller sample size is accepted and not enforced. The builder checks each limit against its bound and does not check the stack against the rows. The service checks the
+service builds its ceilings with `PAYLOAD` as the sample size, which is the `sampleBytes` the closure builder read from the
+same manifest, so the declared sample size and the ceiling are equal in a built image. A record that declares a larger sample
+size than the image was built for is refused at start. The builder checks each limit against its bound and does not check the stack against the rows. The service checks the
 declared stack against its own, and `zenoh-service-grants/v1` is not a generation input.
 
 The server half (`components/lib/src/zenoh_service_server.rs`) answers the client protocol of
@@ -598,14 +599,18 @@ Known limits of the component:
   One boot shows a settled holder sending while another holder is still attached: `mallory` detaches, sends an attach, and is
   refused. No boot shows a settled holder sending after the service has returned.
 - A configuration judged by `contracts/zenoh-link-limits/v1` cannot declare more than one local subscription. Version 3 of
-  that contract adds `localSubscriptions` beside `maxRuns`. The component opens its link with `SERVICE`, a constant of
-  `zenoh_link_limits_v3` that the contract's decoder accepts. The configuration declares 2 keys, 2 subscribers of the peer
-  and 3 local subscriptions. It is a heap configuration of one run: a batch of 2048 bytes, samples of up to 8176 bytes, a
-  reassembly timeout of 5000 ms, a heap of 75123 bytes, and a stack of 65536 bytes. The service announces that batch in its
-  INIT. Its link type declares 2 aliases and copies no payload into a notice. The arena, the heap and one stage for each holder
-  are `static mut` arrays of the component, sized at build, and `holders.rs` answers every request with `ServerV2`. The
-  service builds for samples of 8176 bytes whatever sample size the generation declares: it honors a smaller declaration and
-  does not size its cells from it. Only `sel4-zenoh-service-chunks` has moved a sample above 12 bytes through it. No component reads a version 3 record file, and `zenoh-peer`, `zenoh-rmw-peer` and `lidar-publisher`
+  that contract adds `localSubscriptions` beside `maxRuns`. The component opens its link with `service(PAYLOAD)`, a
+  function of `zenoh_link_limits_v3` that builds the configuration for the sample size the service was built for, and the
+  contract's decoder accepts it. `PAYLOAD` is the `sampleBytes` of the `zenoh-service` instance, which the closure builder exports
+  as `SLIME_ZENOH_PAYLOAD`, and a build with no such variable uses 8176. The configuration declares 2 keys, 2 subscribers of the
+  peer and 3 local subscriptions. It is a heap configuration of one run: a batch of 2048 bytes, a reassembly timeout of 5000 ms,
+  a heap of `(2 * 4 + 1)` messages and a stack of 65536 bytes. A message is the sample, the key, the attachment and the framing
+  bytes, which is 8347 bytes at a sample of 8176 and 182 at 12, so the heap is 75123 bytes at 8176 and 1638 bytes at 12. The service announces that batch in its INIT. Its link type declares 2 aliases and
+  copies no payload into a notice. The arena, the heap and one stage for each holder are `static mut` arrays of the component,
+  sized at build from the sample size, and `holders.rs` answers every request with `ServerV2`. The service sizes its cells from the
+  declaration, and the generation builder refuses an image whose footprint passes the target's bound. A sample above 8176 bytes
+  is built for and not moved: the server of version 2 refuses it. Only `sel4-zenoh-service-chunks` has moved a sample above 12
+  bytes through it. No component reads a version 3 record file, and `zenoh-peer`, `zenoh-rmw-peer` and `lidar-publisher`
   keep their own `Params`.
 - A publisher receives its own publications, and a holder cannot exclude them. Lazy declaration and reliable delivery with
   credits are not implemented. [The decision record](../decisions/zenoh-service.md) gives the reasons.
