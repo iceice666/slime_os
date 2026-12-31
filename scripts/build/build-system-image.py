@@ -72,7 +72,11 @@ def zenoh_environment(manifest: dict) -> dict[str, str]:
     declared = instance.get("zenohLimits") if instance is not None else None
     if not isinstance(declared, dict):
         return {}
-    counts = {"SLIME_ZENOH_HOLDERS": declared.get("holders"), "SLIME_ZENOH_ROWS": len(manifest.get("zenohGrants") or [])}
+    counts = {
+        "SLIME_ZENOH_HOLDERS": declared.get("holders"),
+        "SLIME_ZENOH_ROWS": len(manifest.get("zenohGrants") or []),
+        "SLIME_ZENOH_PAYLOAD": declared.get("sampleBytes"),
+    }
     for knob, count in counts.items():
         if isinstance(count, bool) or not isinstance(count, int) or count <= 0:
             fail(f"{knob}: the manifest gives {count!r}, which is not a positive integer")

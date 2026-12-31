@@ -5,6 +5,7 @@ item :: s.Item = (h.task "01a2cb85-a635-7496-b515-084b57cd7e97" "zenoh-service-s
   "The Zenoh service is built for the sample size of its manifest"
   "`PAYLOAD` (8176) is a literal in the Zenoh service's `main.rs`, and the link configuration `SERVICE` in `zenoh_link_limits_v3.rs` repeats it with a heap of 75123 bytes written beside it. They size the arena, the stages, the link's reassembly heap and the `Link` configuration, so a service for a sample of another size edits both files and the exams that pin 8176. The generation already declares the number: the `sampleBytes` of the `zenohLimits` of the `zenoh-service` instance. The image builder passes no number into a component's build. This item makes the builder export it as `SLIME_ZENOH_PAYLOAD`, `main.rs` read it with the constant function that reads the two counts, and the link configuration a function of the payload, `service`, whose heap is the one the lane arithmetic requires for that payload. A build with no such variable uses 8176, as it does today, and `SERVICE` stays the configuration for 8176, so the chunks peer and every other reader of it do not move.")
   with {
+    intent = #active;
     depends = {
       "01a2cb6e-93f0-702b-8f6f-36502f1fe753";
       "01a2e5f1-7a3c-7b92-8d14-6c0a9e3f5b71";

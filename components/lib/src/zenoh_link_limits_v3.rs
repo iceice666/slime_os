@@ -58,28 +58,40 @@ impl LinkLimits {
     }
 }
 
-/// The configuration the Zenoh service builds its link and its session from: a heap link of a batch of 2048 bytes that joins the
-/// fragments of a sample of up to 8176 bytes, 2 keys, 2 subscribers of the peer, 3 subscriptions of its own and one run. The
-/// heap is the one the arithmetic requires: two notices for each of the 4 samples the owner may hold, and one message in progress.
-pub const SERVICE: LinkLimits = LinkLimits {
-    lanes: lane_limits::heap(
-        Limits {
-            name: "service",
-            mode: Mode::Heap,
-            batch_bytes: 2048,
-            payload_bytes: 8176,
-            max_keys: 2,
-            max_subscribers: 2,
-            outstanding_samples: 4,
-            reassembly_timeout_ms: 5000,
-            heap_bytes: 75_123,
-            stack_bytes: 65_536,
-            ..DEMO
-        },
-        1,
-    ),
-    local_subscriptions: 3,
-};
+/// The configuration the Zenoh service builds its link and its session from, for a sample of `payload_bytes`: a heap link of a
+/// batch of 2048 bytes that joins the fragments of a sample, 2 keys, 2 subscribers of the peer, 3 subscriptions of its own and one
+/// run. The heap is the one the arithmetic requires for that payload: two notices for each of the 4 samples the owner may hold,
+/// and one message in progress.
+pub const fn service(payload_bytes: u64) -> LinkLimits {
+    let limits = Limits {
+        name: "service",
+        mode: Mode::Heap,
+        batch_bytes: 2048,
+        payload_bytes,
+        max_keys: 2,
+        max_subscribers: 2,
+        outstanding_samples: 4,
+        reassembly_timeout_ms: 5000,
+        heap_bytes: 0,
+        stack_bytes: 65_536,
+        ..DEMO
+    };
+    // The heap is the one the arithmetic requires for this payload, so a payload that follows the manifest has a heap that follows it.
+    let heap_bytes = limits.heap_needed();
+    LinkLimits {
+        lanes: lane_limits::heap(
+            Limits {
+                heap_bytes,
+                ..limits
+            },
+            1,
+        ),
+        local_subscriptions: 3,
+    }
+}
+
+/// The configuration for a sample of 8176 bytes, which the service is built for when no build gives it another.
+pub const SERVICE: LinkLimits = service(8176);
 
 // The exam's test sits at the top of this module, so its name is `zenoh_link_limits_v3::the_reader_exam`, the one the judge pins.
 #[cfg(test)]

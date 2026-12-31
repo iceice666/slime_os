@@ -96,3 +96,23 @@ fn the_reader_exam() {
         line(&format!("case {label} {}", name(candidate.check())));
     }
 }
+
+// The lines of this test carry their own marker, `payload`, so the reader exam, which keeps every `linkv3` line of the module, does
+// not see them.
+fn payload_line(text: &str) {
+    println!("[zenoh-exam] payload {text}");
+}
+
+#[test]
+fn the_service_follows_its_payload() {
+    // The configuration of the service for each payload: the payload it is given, and the heap its lane arithmetic requires.
+    for payload in [12u64, 8176, 65_536, 4_194_304] {
+        let limits = service(payload).lanes.limits;
+        payload_line(&format!(
+            "follows {payload} {} {} {}",
+            limits.payload_bytes,
+            limits.heap_bytes,
+            limits.heap_needed()
+        ));
+    }
+}
