@@ -425,8 +425,9 @@ a number of rows. `graph_runtime/services.rs` has its own branch for it, because
 not served. The service reads the record before the rows and refuses to start when a limit is above what it was built to
 hold, or when the ring depth is not equal to it (`Limits::honored_by`). The ring depth is a constant of the core's type, so
 a smaller declaration cannot be enforced. Every other limit may be below its ceiling, and the service accepts it. The
-service does not yet size its cells from the declaration: `main.rs` builds its ceilings with a sample size of 12 bytes,
-the session's payload bound, so a smaller sample size is accepted and not enforced. The builder checks each limit against its bound and does not check the stack against the rows. The service checks the
+service builds its ceilings with `PAYLOAD` as the sample size, which is the `sampleBytes` the closure builder read from the
+same manifest, so the declared sample size and the ceiling are equal in a built image. A record that declares a larger sample
+size than the image was built for is refused at start. The builder checks each limit against its bound and does not check the stack against the rows. The service checks the
 declared stack against its own, and `zenoh-service-grants/v1` is not a generation input.
 
 The server half (`components/lib/src/zenoh_service_server.rs`) answers the client protocol of
