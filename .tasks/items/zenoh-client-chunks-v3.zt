@@ -1,0 +1,69 @@
+s ::= import "./schema.zt";
+h ::= import "./helpers.zt";
+
+item :: s.Item = (h.task "01a2ca60-6cb1-7377-a694-1205b2d5af3b" "zenoh-client-chunks-v3" "zenoh-service-client"
+  "The Zenoh client protocol version 3 states a chunked sample of any length the service declares"
+  "Version 2 of the client protocol moves a sample in at most two chunks, so no holder can move more than 8176 bytes, whatever sample size the generation declares. The human chose no arbitrary ceiling and no cap: the sizes of the service follow the generation. This item defines the schema and the generated constants of client protocol version 3, and no behavior. A sample moves in as many chunks as its length needs, chunk 0 of 4080 bytes beside the header and every later chunk of 4096 bytes. The schema states no count of chunks and no largest sample. What the fields carry is derived from their widths, and what a service accepts is what it declares. Versions 1 and 2 stay for the holders that use them.")
+  with {
+    owns = {
+      "contracts/zenoh-service-client/README.md";
+      "scripts/generate/generate-zenoh-service-client-v3-*.py";
+      "components/proto/src/zenoh_service_client_v3*.rs";
+      "components/proto/src/lib.rs";
+      "components/proto/tests/zenoh_service_client_v3*.rs";
+      "just/generate.just";
+    };
+    nonGoals = {
+      h.nonGoal "A change to `contracts/zenoh-service-client/v1` or `v2`, or to a holder that speaks either. Both stay." h.agentDefault;
+      h.nonGoal "A change to the data page, the ring page or the queue slots. Each stays one page and four slots." h.agentDefault;
+      h.nonGoal "The grants and limits contracts, which state `maxSampleBytes` of 1048576. `zenoh-service-config` lane A owns them and adds their next versions." h.agentDefault;
+      h.nonGoal "`components/services/zenoh-service/src/main.rs`. Lane A owns it." h.agentDefault;
+      h.nonGoal "The adapter's behavior, the server's behavior and the booted exchange. Each later item lands with its own `owns` and exam. The adapter, `holders.rs` and the server are not in this item's `owns`." h.agentDefault;
+      h.nonGoal "A wider chunk index or total. The fields keep the widths of version 2, 2 bytes and 4 bytes, so the format carries at most the figure the exam derives." h.agentDefault;
+    };
+    decisions = {
+      h.decided "the-schema-states-no-cap"
+        "Version 3 states no `maxChunks`, no `maxSamplePayloadBytes` and no `maxSampleBytes`. The service declares the sample size it accepts, and a holder asks for no more than that."
+        "a constant in the schema would be a ceiling that the generation cannot move, and the human chose no arbitrary ceiling and no cap. The width of `chunk` and `total` is a limit of the format, so the exam derives it from the layout and does not copy it into a constant"
+        (h.fromHuman "no arbitrary ceiling or cap, just configurable" "Board answers relayed by Lars, 2026-12-31")
+        { "no-cap-stated"; };
+      h.decided "version-three-keeps-the-version-two-records"
+        "The request, completion, sample header and loan keep every field, offset, width and sign of version 2. Only the version field and the meaning of the sample size differ."
+        "a holder of version 2 and one of version 3 then share one codec shape, and the format already carries the figure because `chunk` is 2 bytes and `total` is 4"
+        h.agentDefault
+        { "layouts-keep-v2"; };
+      h.decided "a-sample-is-whole-or-absent"
+        "The service delivers a publisher's sample to the rings and the peer after its last chunk. It moves a taken sample out of the ring on chunk 0 into a buffer of the session. The owner sizes that buffer from the declared sample size."
+        "the rule of version 2 holds for any count of chunks, and a buffer the owner sizes follows the generation and no constant"
+        h.agentDefault
+        { "no-cap-stated"; };
+    };
+    requirements = {
+      h.req "no-cap-stated"
+        "The schema states neither `maxChunks`, `maxSamplePayloadBytes` nor `maxSampleBytes`. A schema that states any of them is refused. The chunk plan refuses a sample of no bytes, a sample over the size a service declares, and a sample over what the fields carry. It accepts the largest sample the fields carry."
+        { "zenoh_service_client_v3_check"; };
+      h.req "chunk-sizes"
+        "The schema states a data page of 4096 bytes, a sample header of 16 bytes, chunk 0 of 4080 bytes and a later chunk of 4096 bytes. A sample of 1, 4080, 4081, 8176, 8177, 12272 and 1048576 bytes is cut into 1, 4080, 4080 and 1, 4080 and 4096, 4080 and 4096 and 1, three chunks, and 257 chunks. The widths of the chunk index and the total give the largest sample the format carries, and it is at least 8176 bytes."
+        { "zenoh_service_client_v3_check"; };
+      h.req "layouts-keep-v2"
+        "The request, completion, sample header and loan layouts equal those of version 2 field by field, and add up to 32, 24, 16 and 64 bytes. They fit the IO0 payloads and name no key, holder, session or peer."
+        { "zenoh_service_client_v3_check"; };
+      h.req "more-flag"
+        "The completion flags are the peer-sent flag, 1, and a more flag, 2. Each is one bit and the known flags are their sum, 3."
+        { "zenoh_service_client_v3_check"; };
+      h.req "generated-constants"
+        "`components/proto/src/zenoh_service_client_v3.rs` equals the generator's output byte for byte. Eleven edits are each refused, among them a cap added to the file."
+        { "zenoh_service_client_v3_check"; };
+      h.req "controls-are-refused"
+        "The judge refuses 80 corruptions before it checks the generated file. They are 64 edits of the schema, 5 samples the chunk plan refuses and 11 edits of the generated file."
+        { "zenoh_service_client_v3_check"; };
+    };
+    acceptance = {
+      h.observedWhere "zenoh_service_client_v3_check" {
+        h.count "casesObserved" 32;
+        h.count "negativeControlsRefused" 80;
+      };
+    };
+  };
+
+item
