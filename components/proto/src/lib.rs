@@ -50,6 +50,7 @@ pub mod zenoh_profile;
 pub mod zenoh_service_client;
 pub mod zenoh_service_client_v2;
 pub mod zenoh_service_client_v2_wire;
+pub mod zenoh_service_client_v3;
 pub mod zenoh_service_client_wire;
 pub mod zenoh_service_grants;
 pub mod zenoh_service_grants_table;
