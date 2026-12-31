@@ -1,0 +1,52 @@
+s ::= import "./schema.zt";
+h ::= import "./helpers.zt";
+
+item :: s.Item = (h.task "01a2ca6e-497b-738b-a996-d4bb765d7324" "zenoh-sample-unbounded" "zenoh-service-core"
+  "The Zenoh service's sample size has no ceiling of its own"
+  "The limits record and the grants contract both state `maxSampleBytes` as 1048576. The service cannot be configured for a larger sample, although the record holds a sample size in a 32-bit field and the memory a generation declares is what holds a sample. The human asked that the sample size follow the generation with no arbitrary ceiling. This item states the bound as 4294967295, the widest value the field holds, in both schemas, in place. The record layout and its version stay, so a record written before this item stays valid. The decoder's own test adds one to each bound to build a record above it, and that addition overflows a 32-bit integer at the widest bound, so the test changes too. A bound that is the widest value refuses nothing above it, and the field's width is the physical limit.")
+  with {
+    owns = {
+      "contracts/zenoh-service-limits/v1/schema.zt";
+      "contracts/zenoh-service-grants/v1/schema.zt";
+      "components/proto/src/zenoh_service_limits_wire.rs";
+      "components/proto/src/zenoh_service_grants.rs";
+      "components/proto/src/zenoh_service_limits.rs";
+    };
+    nonGoals = {
+      h.nonGoal "A new version of the limits record or the grants contract. The change is in place, because the field already holds the wider value. A record of version 1 with a sample above 1048576 was refused before, and is accepted after." h.agentDefault;
+      h.nonGoal "A service that serves a sample above 8176 bytes. The client protocol of version 2 moves a sample in two chunks, so a holder of version 2 still cannot move more. Lane B's client protocol of version 3 and the service built from the manifest's sample size are separate items." h.agentDefault;
+      h.nonGoal "The stack arithmetic of the grants contract at the extremes. `requiredStack` multiplies holders, ring slots and a sample size, and at 65535 holders, 65535 slots and the widest sample the product is far above 64 bits. The Zutai contract uses unbounded integers. A Rust or Python function that evaluates it needs checked arithmetic, and none does today: the encoder does not evaluate it." h.agentDefault;
+      h.nonGoal "The fabric graph's `LIMIT_SAMPLE_BYTES` of 1048576 in `boot-contracts`. That is the fabric's own limit and does not name the Zenoh service." h.agentDefault;
+      h.nonGoal "The decoder test of `slime-proto`, as a bound recipe. No recipe runs it. The implementation changes it and the pull request reports that it ran." h.agentDefault;
+    };
+    requirements = {
+      h.req "the-two-schemas-state-the-wide-bound"
+        "`zenoh-service-limits/v1/schema.zt` and `zenoh-service-grants/v1/schema.zt` state `maxSampleBytes` as 4294967295, and the generated Rust files `zenoh_service_limits_wire.rs` and `zenoh_service_grants.rs` state `MAX_SAMPLE_BYTES` as 4294967295. The strict recipe reads these four declarations and fails on the files as they were."
+        { "zenoh_service_sample_bound_check"; };
+      h.req "the-decoder-test-does-not-overflow"
+        "The decoder test of `zenoh_service_limits.rs` does not add one to a bound that is the widest 32-bit value. The recipe refuses the line `over[index] = high + 1;`."
+        { "zenoh_service_sample_bound_check"; };
+      h.req "the-encoder-takes-the-widest-sample"
+        "The builder's encoder takes a sample of 4294967295 bytes and refuses 4294967296, which does not fit the field. The exam runs the encoder on both values and refuses an encoder that keeps the old bound and one that accepts every sample."
+        { "zenoh_service_sample_bound_check"; };
+      h.req "the-old-exams-hold-on-both-bounds"
+        "The limits and grants exams read the bound from the schema and hold on 1048576 and on 4294967295. They refuse any other value. Their counts do not change: 36 cases and 113 controls for the limits slice, 68 cases and 77 controls for the grants slice."
+        { "zenoh_service_limits_check"; "zenoh_grants_check"; };
+    };
+    acceptance = {
+      h.observedWhere "zenoh_service_sample_bound_check" {
+        h.count "casesObserved" 7;
+        h.count "negativeControlsRefused" 7;
+      };
+      h.observedWhere "zenoh_service_limits_check" {
+        h.count "casesObserved" 36;
+        h.count "negativeControlsRefused" 113;
+      };
+      h.observedWhere "zenoh_grants_check" {
+        h.count "casesObserved" 68;
+        h.count "negativeControlsRefused" 77;
+      };
+    };
+  };
+
+item

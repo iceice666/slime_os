@@ -825,6 +825,15 @@ zenoh_service_heap_wiring_check:
 zenoh_service_counts_check:
     python3 scripts/check/check-zenoh-profile0.py --slice counts
 
+# Judges that the Zenoh service's sample size has no ceiling of its own. The limits and grants contracts state `maxSampleBytes` as
+# 4294967295, the widest value the record's 32-bit field holds, and not 1048576. The judge reads the two schemas, their generated
+# Rust files and the decoder's test, and runs the builder's encoder on the widest sample and the next value. The decoder itself is
+# run by its own Rust test, which no recipe here binds. The expectation is scripts/lib/zenoh_sample_bound_exam.py. The recipe
+# fails until the implementation lands.
+[group('hardware')]
+zenoh_service_sample_bound_check:
+    python3 scripts/check/check-zenoh-profile0.py --slice sample-bound
+
 # Judges the Zenoh service core over a link. The core queues a declaration or a publication through the
 # link's single send slot and delivers to its rings after the slot flushed. The judge reads what the Rust
 # test prints. The expectation is scripts/lib/zenoh_service_link_exam.py. The subscribers, links and
