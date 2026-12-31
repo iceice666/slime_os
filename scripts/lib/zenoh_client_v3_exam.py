@@ -60,7 +60,18 @@ PINNED = {
 }
 # What version 3 must not state: each would be a cap that the service's declaration is meant to set.
 FORBIDDEN_CONSTANTS = ("maxChunks", "maxSamplePayloadBytes", "maxSampleBytes")
+# The top-level bindings that are not `Int` constants: the record types, the layouts and the schemas of the records.
+KNOWN_BINDINGS = frozenset({
+    "WireField", "ServiceRequest", "ServiceCompletion", "SampleHeader", "ServiceLoan",
+    "requestLayout", "completionLayout", "sampleHeaderLayout", "loanLayout",
+    "requestSchema", "completionSchema", "sampleHeaderSchema", "loanSchema",
+})
 FLAGS = v2.FLAGS
+# Every `Int` constant the schema may state. A constant under another name is refused, so a cap cannot hide under one.
+ALLOWED_CONSTANTS = frozenset({
+    *PINNED, *v1.OPERATIONS, *v1.STATUSES, *v1.ITEMS, *v1.ROLES, *FLAGS,
+    "knownCompletionFlags", "maxRows", "requestBytes", "completionBytes", "loanBytes", "sampleHeaderBytes",
+})
 LAYOUT_PINS = v2.LAYOUT_PINS
 CARRIED_BY = v2.CARRIED_BY
 KEPT = v2.KEPT
@@ -99,8 +110,15 @@ def facts(text: str | None = None) -> list[str]:
     old_text = V2_SCHEMA.read_text(encoding="utf-8")
     old_found = _guard(v1.constants, old_text)
     out: list[str] = []
+    # An absence needs a reader that fails closed. `v1.constants` sees only the exact `name :: Int = n;` form, so the
+    # forbidden names are searched as words in the text without comments, and every top-level binding must be one the
+    # judge lists, whatever its form.
+    code = re.sub(r"--[^\n]*", "", text)
     for name in FORBIDDEN_CONSTANTS:
-        _need(name not in found, f"client-v3: the schema states {name}, which would cap what the service declares")
+        _need(re.search(rf"\b{name}\b", code) is None, f"client-v3: the schema names {name}, which would cap what the service declares")
+    bindings = re.findall(r"^(\w+)\s*::", code, re.M)
+    for name in bindings:
+        _need(name in KNOWN_BINDINGS or name in ALLOWED_CONSTANTS, f"client-v3: the schema binds {name}, which the judge does not list")
     out.append("no cap stated " + " ".join(FORBIDDEN_CONSTANTS))
     for name in (*PINNED, *v1.OPERATIONS, *v1.STATUSES, *v1.ITEMS, *v1.ROLES, *FLAGS, "knownCompletionFlags", "maxRows", "requestBytes", "completionBytes", "loanBytes", "sampleHeaderBytes"):
         _need(name in found, f"client-v3: the schema does not state {name}")
@@ -188,6 +206,11 @@ def mutations() -> list[tuple[str, object]]:
         ("the largest sample stated", lambda t: t.replace("laterChunkBytes :: Int = 4096;\n", "laterChunkBytes :: Int = 4096;\nmaxSamplePayloadBytes :: Int = 8176;\n")),
         ("the largest sample stated at the grants limit", lambda t: t.replace("laterChunkBytes :: Int = 4096;\n", "laterChunkBytes :: Int = 4096;\nmaxSamplePayloadBytes :: Int = 1048576;\n")),
         ("the grants contract's bound stated", lambda t: t.replace("laterChunkBytes :: Int = 4096;\n", "laterChunkBytes :: Int = 4096;\nmaxSampleBytes :: Int = 1048576;\n")),
+        ("a count of chunks as an inferred binding", lambda t: t.replace("laterChunkBytes :: Int = 4096;\n", "laterChunkBytes :: Int = 4096;\nmaxChunks ::= 2;\n")),
+        ("a count of chunks with a space before the semicolon", lambda t: t.replace("laterChunkBytes :: Int = 4096;\n", "laterChunkBytes :: Int = 4096;\nmaxChunks :: Int = 2 ;\n")),
+        ("a count of chunks with two spaces before the colons", lambda t: t.replace("laterChunkBytes :: Int = 4096;\n", "laterChunkBytes :: Int = 4096;\nmaxChunks  :: Int = 2;\n")),
+        ("a sample bound stated as an expression", lambda t: t.replace("laterChunkBytes :: Int = 4096;\n", "laterChunkBytes :: Int = 4096;\nmaxSampleBytes :: Int = 1024 * 1024;\n")),
+        ("a cap under a name the judge does not list", lambda t: t.replace("laterChunkBytes :: Int = 4096;\n", "laterChunkBytes :: Int = 4096;\nlargestSample :: Int = 8176;\n")),
         ("chunk 0 that ignores the header", _edit("firstChunkBytes :: Int = 4080;", "firstChunkBytes :: Int = 4096;")),
         ("a later chunk that leaves the page unfilled", _edit("laterChunkBytes :: Int = 4096;", "laterChunkBytes :: Int = 4080;")),
         ("a first chunk commented out", _edit("firstChunkBytes :: Int = 4080;", "-- firstChunkBytes :: Int = 4080;")),
@@ -331,4 +354,4 @@ def all_controls() -> int:
 
 # What the admitted item fixes. Both counts are exact, and the checker pins them as well.
 PINNED_CASES = 32
-PINNED_CONTROLS = 73
+PINNED_CONTROLS = 78

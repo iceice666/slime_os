@@ -8,7 +8,7 @@
 -- Version 3 moves a sample in any number of chunks. It states no count of chunks and no largest sample. The size
 -- of a sample a service accepts is what the service declares in its limits, and a holder asks for no more than
 -- that. What the format can carry follows from the width of two fields, `chunk` of 2 bytes and `total` of 4
--- bytes, and the schema derives that figure and does not state it. The data page stays 4096 bytes. A take writes
+-- bytes. The exam derives that figure and the schema does not state it. The data page stays 4096 bytes. A take writes
 -- the sample header only in chunk 0, so chunk 0 holds 4080 payload bytes and every later chunk holds a whole
 -- page, 4096. A publish uses the same split, so one rule fits both directions.
 --
