@@ -835,6 +835,16 @@ zenoh_service_counts_check:
 zenoh_service_sample_bound_check:
     python3 scripts/check/check-zenoh-profile0.py --slice sample-bound
 
+# Judges that the sample size of the Zenoh service comes from the generation's manifest. The judge reads the declarations of the
+# builder, the knob list of build-support, main.rs and the link configuration of zenoh_link_limits_v3.rs, and runs the builder
+# function on synthetic manifests: it exports the sample size of the service instance, exports nothing for a manifest without the
+# service, and refuses a sample size that is not a positive integer. The page footprint of the built image is refused by the
+# generation builder and not judged here. The expectation is scripts/lib/zenoh_payload_exam.py. The recipe fails until the
+# implementation lands.
+[group('hardware')]
+zenoh_service_payload_check:
+    python3 scripts/check/check-zenoh-profile0.py --slice payload
+
 # Judges the Zenoh service core over a link. The core queues a declaration or a publication through the
 # link's single send slot and delivers to its rings after the slot flushed. The judge reads what the Rust
 # test prints. The expectation is scripts/lib/zenoh_service_link_exam.py. The subscribers, links and

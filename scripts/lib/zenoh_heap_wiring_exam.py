@@ -29,7 +29,8 @@ ITEM = ROOT / ".tasks" / "items" / "zenoh-service-heap-wiring.zt"
 FACTS: tuple[facts.Fact, ...] = (
     ("heap-link", MAIN, r"^pub type Link<'a, 'b> = LinkOf<Stream<Wire<'a, 'b>>, 2048, 2, 5, 129, 0, 8, 4>;$",
      "pub type Link<'a, 'b> = LinkOf<Stream<Wire<'a, 'b>>, 2048, 2, 5, 129, 0, 8, 4>;"),
-    ("built-for-8176", MAIN, r"^pub const PAYLOAD: usize = 8176;$", "pub const PAYLOAD: usize = 8176;"),
+    ("built-for-8176", MAIN, r'^pub const PAYLOAD: usize = (?:8176|count\(option_env!\("SLIME_ZENOH_PAYLOAD"\), 8176\));$',
+     "pub const PAYLOAD: usize = 8176;"),
     ("stack-65536", MAIN, r"^const STACK_BYTES: u32 = 65536;$", "const STACK_BYTES: u32 = 65536;"),
     ("static-arena", MAIN, r"^static mut ARENA: \[u8; ARENA_BYTES\] = \[0; ARENA_BYTES\];$",
      "static mut ARENA: [u8; ARENA_BYTES] = [0; ARENA_BYTES];"),
@@ -39,7 +40,9 @@ FACTS: tuple[facts.Fact, ...] = (
      "static mut STAGES: [[u8; STAGE_BYTES]; HOLDERS] = [[0; STAGE_BYTES]; HOLDERS];"),
     ("service-is-heap", LIMITS, r"^\s*mode: Mode::Heap,$", "        mode: Mode::Heap,"),
     ("service-batch", LIMITS, r"^\s*batch_bytes: 2048,$", "        batch_bytes: 2048,"),
-    ("service-payload", LIMITS, r"^\s*payload_bytes: 8176,$", "        payload_bytes: 8176,"),
+    # The payload is a literal of the configuration, or the argument of the function that builds it and the default it is given.
+    ("service-payload", LIMITS, r"^\s*(?:payload_bytes: 8176,|pub const SERVICE: LinkLimits = service\(8176\);)$",
+     "        payload_bytes: 8176,"),
     ("service-stack", LIMITS, r"^\s*stack_bytes: 65_536,$", "        stack_bytes: 65_536,"),
     ("service-lanes", LIMITS, r"\blane_limits::heap\(", "    lanes: lane_limits::heap(Limits {"),
     ("holders-use-server-v2", HOLDERS, r"\bServerV2<\{ crate::HOLDERS \}>", "    server: &mut ServerV2<{ crate::HOLDERS }>,"),
