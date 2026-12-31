@@ -65,7 +65,8 @@ FACTS: tuple[facts.Fact, ...] = (
     ("link-alias", MAIN,
      r"^pub type Link<'a, 'b> = LinkOf<Stream<Wire<'a, 'b>>, (?:514, 2, 5, 129, PAYLOAD|2048, 2, 5, 129, 0), 8, 4>;$",
      "pub type Link<'a, 'b> = LinkOf<Stream<Wire<'a, 'b>>, 514, 2, 5, 129, PAYLOAD, 8, 4>;"),
-    ("service-config", MAIN, r"^use slime_components::zenoh_link_limits_v3::SERVICE;$", "use slime_components::zenoh_link_limits_v3::SERVICE;"),
+    ("service-config", MAIN, r"^use slime_components::zenoh_link_limits_v3::(?:SERVICE|\{LinkLimits, service\});$",
+     "use slime_components::zenoh_link_limits_v3::SERVICE;"),
     ("service-params", MAIN, r"^\s*let params = SERVICE\.params\(\);$", "    let params = SERVICE.params();"),
     ("reader-module", LIB, r"^pub mod zenoh_link_limits_v3;$", "pub mod zenoh_link_limits_v3;"),
 )

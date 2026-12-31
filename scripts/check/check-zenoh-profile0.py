@@ -209,6 +209,7 @@ import zenoh_links_exam
 import zenoh_liveliness_exam
 import zenoh_link_v3_limits_exam
 import zenoh_counts_exam
+import zenoh_payload_exam
 import zenoh_sample_bound_exam
 import zenoh_heap_wiring_exam
 import zenoh_lease_start_exam
@@ -7138,6 +7139,41 @@ SERIAL_ACCEPTOR_CASES = 5
 SERIAL_ACCEPTOR_CONTROLS = 79
 
 
+PAYLOAD_CASES = 14
+PAYLOAD_CONTROLS = 10
+
+
+def payload_main(controls_only: bool) -> int:
+    """The sample size of the Zenoh service comes from the manifest: declarations of the builder, the knob list, `main.rs` and the
+    link configuration read as facts, and the builder function run on synthetic manifests. The controls run first. The slice
+    fails on the files as they were."""
+    exam = zenoh_payload_exam
+    try:
+        refused_controls = exam.controls()
+        item_cases, item_controls = exam.item_pins()
+    except exam.PayloadError as error:
+        fail(f"payload: {error}")
+    if exam.CASES != PAYLOAD_CASES:
+        fail(f"payload: {exam.CASES} cases, the checker pins {PAYLOAD_CASES}")
+    if refused_controls != PAYLOAD_CONTROLS:
+        fail(f"payload: {refused_controls} controls, the checker pins {PAYLOAD_CONTROLS}")
+    if item_cases and item_cases != PAYLOAD_CASES:
+        fail(f"payload: the item fixes {item_cases} cases, the checker pins {PAYLOAD_CASES}")
+    if item_controls and item_controls != PAYLOAD_CONTROLS:
+        fail(f"payload: the item requires {item_controls} controls, the checker pins {PAYLOAD_CONTROLS}")
+    if controls_only:
+        print(f"zenoh profile 0 payload judge: refused {refused_controls} corrupted file sets")
+        return 0
+    try:
+        cases = exam.check_all()
+    except exam.PayloadError as error:
+        fail(f"payload: {error}")
+    print(f"[zenoh-profile0] slice=payload cases={cases} controls={refused_controls}")
+    devloop_observations.record(casesObserved=cases, negativeControlsRefused=refused_controls)
+    print("zenoh profile 0 payload check: the builder derives the sample size from the manifest and the service links from it")
+    return 0
+
+
 COUNTS_CASES = 18
 COUNTS_CONTROLS = 12
 
@@ -7462,7 +7498,7 @@ def linkstate_main(controls_only: bool) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--slice", choices=(*JUDGES, "composition", "xcheck", "stock", "links", "undeclare", "wildcard", "liveliness", "queries", "tokens", "rmw", "rmw-graph", "rmw-link", "rmw-data", "rmw-data-link", "rmw-client", "rmw-router-link", "rmw-graph-client", "limits-honor", "counts", "sample-bound", "heap-wiring", "rmw-service", "rmw-service-link", "rmw-caller", "rmw-durability", "rmw-durability-link", "rmw-link-caller", "rmw-router-forward", "rmw-router-decoder", "rmw-router-session", "rmw-router-link-forward", "rmw-router-pair", "rmw-shared-io", "rmw-client-put", "rmw-graph-put", "rmw-graph-token", "rmw-graph-interest", "rmw-graph-match", "rmw-leb64", "rmw-token", "rmw-entity", "rmw-nodes", "rmw-topics", "rmw-live", "rmw-discover", "rmw-parity-live", "rmw-component", "rmw-peer", "rmw-booted", "router-boot", "router-pair-boot", "subscribers", "qos", "congestion", "priorities", "best-effort", "send-window", "lanes", "link-limits-v3", "grants", "client", "client-v2", "client-v3", "client-v2-io", "client-v2-wire", "client-wire", "client-io", "client-abort", "grants-table", "grants-reader", "server", "server-v2", "grading", "limits", "service-component", "service-booted", "service-peer", "service-four", "service-chunks", "service-fault", "service-hostile", "router", "router-link", "close-full", "scouting", "linkstate", "stack-boot", "stack-compositions", "reclaim-release", "service", "service-link", "service-ranges", "service-receive", "service-send", "stored-subscription", "holder-fault", "service-stack", "link-v3-reader", "lost-holder", "tls-dependency", "serial-frame", "serial-link", "serial-device", "serial-acceptor", "lease-start"), required=True)
+    parser.add_argument("--slice", choices=(*JUDGES, "composition", "xcheck", "stock", "links", "undeclare", "wildcard", "liveliness", "queries", "tokens", "rmw", "rmw-graph", "rmw-link", "rmw-data", "rmw-data-link", "rmw-client", "rmw-router-link", "rmw-graph-client", "limits-honor", "counts", "payload", "sample-bound", "heap-wiring", "rmw-service", "rmw-service-link", "rmw-caller", "rmw-durability", "rmw-durability-link", "rmw-link-caller", "rmw-router-forward", "rmw-router-decoder", "rmw-router-session", "rmw-router-link-forward", "rmw-router-pair", "rmw-shared-io", "rmw-client-put", "rmw-graph-put", "rmw-graph-token", "rmw-graph-interest", "rmw-graph-match", "rmw-leb64", "rmw-token", "rmw-entity", "rmw-nodes", "rmw-topics", "rmw-live", "rmw-discover", "rmw-parity-live", "rmw-component", "rmw-peer", "rmw-booted", "router-boot", "router-pair-boot", "subscribers", "qos", "congestion", "priorities", "best-effort", "send-window", "lanes", "link-limits-v3", "grants", "client", "client-v2", "client-v3", "client-v2-io", "client-v2-wire", "client-wire", "client-io", "client-abort", "grants-table", "grants-reader", "server", "server-v2", "grading", "limits", "service-component", "service-booted", "service-peer", "service-four", "service-chunks", "service-fault", "service-hostile", "router", "router-link", "close-full", "scouting", "linkstate", "stack-boot", "stack-compositions", "reclaim-release", "service", "service-link", "service-ranges", "service-receive", "service-send", "stored-subscription", "holder-fault", "service-stack", "link-v3-reader", "lost-holder", "tls-dependency", "serial-frame", "serial-link", "serial-device", "serial-acceptor", "lease-start"), required=True)
     parser.add_argument("--controls-only", action="store_true")
     parser.add_argument("--save", type=_Path, help="with --slice service-chunks: save the transcript the judge reads into this new directory")
     parser.add_argument("--replay", type=_Path, help="with --slice service-chunks: judge a saved transcript; builds and boots nothing")
@@ -7671,6 +7707,8 @@ def main() -> int:
         return serial_link_main(arguments.controls_only)
     if arguments.slice == "counts":
         return counts_main(arguments.controls_only)
+    if arguments.slice == "payload":
+        return payload_main(arguments.controls_only)
     if arguments.slice == "sample-bound":
         return sample_bound_main(arguments.controls_only)
     if arguments.slice == "heap-wiring":

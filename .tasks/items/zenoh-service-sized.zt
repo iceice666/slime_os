@@ -1,0 +1,63 @@
+s ::= import "./schema.zt";
+h ::= import "./helpers.zt";
+
+item :: s.Item = (h.task "01a2cb85-a635-7496-b515-084b57cd7e97" "zenoh-service-sized" "zenoh-service-core"
+  "The Zenoh service is built for the sample size of its manifest"
+  "`PAYLOAD` (8176) is a literal in the Zenoh service's `main.rs`, and the link configuration `SERVICE` in `zenoh_link_limits_v3.rs` repeats it with a heap of 75123 bytes written beside it. They size the arena, the stages, the link's reassembly heap and the `Link` configuration, so a service for a sample of another size edits both files and the exams that pin 8176. The generation already declares the number: the `sampleBytes` of the `zenohLimits` of the `zenoh-service` instance. The image builder passes no number into a component's build. This item makes the builder export it as `SLIME_ZENOH_PAYLOAD`, `main.rs` read it with the constant function that reads the two counts, and the link configuration a function of the payload, `service`, whose heap is the one the lane arithmetic requires for that payload. A build with no such variable uses 8176, as it does today, and `SERVICE` stays the configuration for 8176, so the chunks peer and every other reader of it do not move.")
+  with {
+    depends = {
+      "01a2cb6e-93f0-702b-8f6f-36502f1fe753";
+      "01a2e5f1-7a3c-7b92-8d14-6c0a9e3f5b71";
+    };
+    owns = {
+      "scripts/build/build-system-image.py";
+      "components/build-support/src/lib.rs";
+      "components/services/zenoh-service/src/main.rs";
+      "components/lib/src/zenoh_link_limits_v3.rs";
+    };
+    nonGoals = {
+      h.nonGoal "A refusal of a sample size by the builder because the image would be too large. The generation builder already refuses an image whose footprint passes the target's bound, with `component image footprint exceeds N pages`, and this item does not repeat it. Observed by a bisect on aarch64-sel4-qemu-virt at 4 holders and 4 slots: the largest payload that builds is 4462197, and it boots and prints the grants line. The footprint of any other target is not observed." h.agentDefault;
+      h.nonGoal "A sample that a holder can move. The server of version 2 refuses a sample above 8176 bytes, and its pump has a fixed bound that refuses a larger publication. The version 3 server is Lane B's. A service built for a larger sample starts and serves, and moves no larger sample until that server lands." h.agentDefault;
+      h.nonGoal "The stack. The service declares 65536 bytes. A host measure at 12, 8176, 65536 and 1048576 bytes (x86_64, debug, 4 holders and 6 rows) found the depth of the call path at 34330 and 34346 with every printed frame size equal, so the stack does not grow with the payload there. aarch64, release and larger counts are not measured." h.agentDefault;
+      h.nonGoal "The chunks peer. `zenoh-chunks-peer` sizes its heap from `SERVICE`, which stays the configuration for 8176. It follows the knob in Lane B's pull request, after this item is on main." h.agentDefault;
+      h.nonGoal "Moving `SLIME_ZENOH_PAYLOAD` into `CLOSURE_DECLARED` of the aggregate check. `zenoh-payload-pending` holds it in a pending set, and a later planning pull request moves it. The pending set stays until then." h.agentDefault;
+    };
+    requirements = {
+      h.req "the-builder-exports-the-sample-size"
+        "`zenoh_environment` of `build-system-image.py` returns `SLIME_ZENOH_PAYLOAD` from the `sampleBytes` of the `zenohLimits` of the `zenoh-service` instance, and `build-support` lists the name as a compile-time knob. It returns nothing for a manifest without that instance. A `sampleBytes` of 0, of text, of a boolean or that is missing fails the build with the text `positive integer`. The exam runs the function on a manifest of 12 and one of 4194304 and on four malformed ones, and refuses a function that exports no sample size and one that accepts every manifest."
+        { "zenoh_service_payload_check"; };
+      h.req "main-reads-the-sample-size"
+        "`main.rs` declares `PAYLOAD` as `count(option_env!(\"SLIME_ZENOH_PAYLOAD\"), 8176)` and its link configuration as `service(PAYLOAD as u64)`. The `count` function is the one the two counts use."
+        { "zenoh_service_payload_check"; };
+      h.req "the-link-follows-the-payload"
+        "`zenoh_link_limits_v3.rs` states `service(payload_bytes)` as a `const fn` whose heap is `heap_needed()` of the limits it builds, and `SERVICE` as `service(8176)`. The literal heap of 75123 is gone. The reader exam still prints a heap that equals the arithmetic for 8176, so `SERVICE` is the configuration it was."
+        { "zenoh_service_payload_check"; "zenoh_link_v3_reader_check"; };
+      h.req "the-exams-that-pin-8176-accept-both-forms"
+        "`zenoh_heap_wiring_exam.py`, `zenoh_stack_exam.py` and `zenoh_link_v3_reader_exam.py` accept the literal form and the form that reads the manifest's sample size, with the default 8176. The counts exam holds on both: it compares the two count knobs and leaves the third alone. Their counts do not change: 20 and 20, 12 and 163, 14 and 82, 18 and 12."
+        { "zenoh_service_heap_wiring_check"; "zenoh_service_stack_check"; "zenoh_link_v3_reader_check"; "zenoh_service_counts_check"; };
+    };
+    acceptance = {
+      h.observedWhere "zenoh_service_payload_check" {
+        h.count "casesObserved" 14;
+        h.count "negativeControlsRefused" 10;
+      };
+      h.observedWhere "zenoh_service_heap_wiring_check" {
+        h.count "casesObserved" 20;
+        h.count "negativeControlsRefused" 20;
+      };
+      h.observedWhere "zenoh_service_stack_check" {
+        h.count "casesObserved" 12;
+        h.count "negativeControlsRefused" 163;
+      };
+      h.observedWhere "zenoh_link_v3_reader_check" {
+        h.count "casesObserved" 14;
+        h.count "negativeControlsRefused" 82;
+      };
+      h.observedWhere "zenoh_service_counts_check" {
+        h.count "casesObserved" 18;
+        h.count "negativeControlsRefused" 12;
+      };
+    };
+  };
+
+item

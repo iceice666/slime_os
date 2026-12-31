@@ -36,6 +36,8 @@ ITEM = ROOT / ".tasks" / "items" / "zenoh-service-heap-wiring.zt"
 # The built size takes its payload from `PAYLOAD` in `main.rs`: 12 bytes, or 8176 once the service is built for the largest sample
 # a holder moves. The stated size is fixed.
 BUILT_PAYLOADS = (12, 8176)
+# `PAYLOAD` is a literal, or the default of the constant function that reads the manifest's sample size (`zenoh-service-sized`).
+PAYLOAD_DECLARATION = r'^(?:pub )?const PAYLOAD: usize = (?:(\d+)|count\(option_env!\("SLIME_ZENOH_PAYLOAD"\), (\d+)\));$'
 STATED = ("stated", 4, 4, 64, 6)
 CONFIGS = (
     ("built", 4, 4, 12, 6),
@@ -124,8 +126,9 @@ def frame_arrays(text: str | None = None) -> tuple[str, ...]:
 def configs(text: str | None = None) -> tuple[tuple[str, int, int, int, int], ...]:
     """The two sizes the exam measures. The built size has the payload `main.rs` declares, when it is one of the two the exam
     knows. Any other value is refused by `built_binding`, so it is read here as the first."""
-    found = re.search(r"^(?:pub )?const PAYLOAD: usize = (\d+);$", _read(MAIN, text), re.M)
-    payload = int(found.group(1)) if found and int(found.group(1)) in BUILT_PAYLOADS else BUILT_PAYLOADS[0]
+    found = re.search(PAYLOAD_DECLARATION, _read(MAIN, text), re.M)
+    declared = next((group for group in found.groups() if group is not None), None) if found else None
+    payload = int(declared) if declared is not None and int(declared) in BUILT_PAYLOADS else BUILT_PAYLOADS[0]
     return (("built", 4, 4, payload, 6), STATED)
 
 
@@ -150,7 +153,7 @@ def frame_line(label: str, text: str | None = None) -> str:
     return f"stack frame {label} {' '.join(names)}"
 
 
-COUNT_KNOBS = {"HOLDERS": "SLIME_ZENOH_HOLDERS", "ROWS": "SLIME_ZENOH_ROWS"}
+COUNT_KNOBS = {"HOLDERS": "SLIME_ZENOH_HOLDERS", "ROWS": "SLIME_ZENOH_ROWS", "PAYLOAD": "SLIME_ZENOH_PAYLOAD"}
 
 
 def built_binding(text: str | None = None) -> None:
@@ -439,6 +442,8 @@ def base_main(text: str | None = None) -> str:
     has. The judge reads the tree itself, so the form the tree holds is judged as well.
     """
     body = _read(MAIN, text)
+    # The controls change the literal, so the form that reads the manifest's sample size is the literal of its default first.
+    body = re.sub(r'^((?:pub )?const PAYLOAD: usize = )count\(option_env!\("SLIME_ZENOH_PAYLOAD"\), (\d+)\);$', r"\g<1>\2;", body, flags=re.M)
     body = re.sub(r"^((?:pub )?const PAYLOAD: usize = )\d+;$", r"\g<1>12;", body, flags=re.M)
     # The controls change the literal, so the form that reads the manifest's count is the literal of its default.
     body = re.sub(r'^((?:pub )?const (?:HOLDERS|ROWS): usize = )count\(option_env!\("[A-Z_]+"\), (\d+)\);$', r"\g<1>\2;", body, flags=re.M)

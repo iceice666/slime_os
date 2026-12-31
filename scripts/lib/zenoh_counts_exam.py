@@ -51,10 +51,12 @@ REFUSAL = "positive integer"
 def _manifest(holders: object = 4, rows: int = 6, instance: str = "zenoh-service", limits: bool = True) -> dict:
     entry: dict = {"name": instance}
     if limits:
-        entry["zenohLimits"] = {} if holders is None else {"holders": holders}
+        # A real manifest's limits carry the sample size too, and a builder that exports it reads it. The exam judges the two counts.
+        entry["zenohLimits"] = {} if holders is None else {"holders": holders, "sampleBytes": 8176}
     return {"instances": [entry], "zenohGrants": [{} for _ in range(rows)]}
 
 
+COUNT_KNOBS = ("SLIME_ZENOH_HOLDERS", "SLIME_ZENOH_ROWS")
 ACCEPTED = (
     ("the counts of the manifest", _manifest(3, 5), {"SLIME_ZENOH_HOLDERS": "3", "SLIME_ZENOH_ROWS": "5"}),
     ("a manifest without the service", _manifest(instance="other"), {}),
@@ -106,7 +108,7 @@ def check_function(function=None) -> int:
     """The builder function exports the counts, exports nothing without the service, and refuses each malformed manifest."""
     function = function or _function()
     for name, manifest, expected in ACCEPTED:
-        got = function(manifest)
+        got = {knob: value for knob, value in function(manifest).items() if knob in COUNT_KNOBS}
         if got != expected:
             raise CountsError(f"{name}: the builder exported {got!r}, expected {expected!r}")
     return len(ACCEPTED)
