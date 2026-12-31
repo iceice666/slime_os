@@ -20,7 +20,7 @@ use slime_components::network_io::{
 };
 use slime_components::tick_clock::TickClock;
 use slime_components::zenoh_link::LinkOf;
-use slime_components::zenoh_link_limits_v3::SERVICE;
+use slime_components::zenoh_link_limits_v3::{LinkLimits, service};
 use slime_components::zenoh_node::{self as node, Connection, Stream};
 use slime_components::zenoh_profile0::session::{Config, Role};
 use slime_components::zenoh_service::Core;
@@ -45,7 +45,9 @@ slime_rt::entry!(main);
 pub const HOLDERS: usize = count(option_env!("SLIME_ZENOH_HOLDERS"), 4);
 pub const ROWS: usize = count(option_env!("SLIME_ZENOH_ROWS"), 6);
 pub const SLOTS: usize = 4;
-pub const PAYLOAD: usize = 8176;
+pub const PAYLOAD: usize = count(option_env!("SLIME_ZENOH_PAYLOAD"), 8176);
+/// The link the service builds, for the sample size it was built for.
+const SERVICE: LinkLimits = service(PAYLOAD as u64);
 const STACK_BYTES: u32 = 65536;
 
 /// The count a build was given, or `default` when it was given none. The image builder sets the variable from the manifest. A
