@@ -58,9 +58,10 @@ impl LinkLimits {
     }
 }
 
-/// The configuration the Zenoh service builds its link and its session from: a heap link of a batch of 2048 bytes that joins the
-/// fragments of a sample of up to 8176 bytes, 2 keys, 2 subscribers of the peer, 3 subscriptions of its own and one run. The
-/// heap is the one the arithmetic requires: two notices for each of the 4 samples the owner may hold, and one message in progress.
+/// The configuration the Zenoh service builds its link and its session from, for a sample of `payload_bytes`: a heap link of a
+/// batch of 2048 bytes that joins the fragments of a sample, 2 keys, 2 subscribers of the peer, 3 subscriptions of its own and one
+/// run. The heap is the one the arithmetic requires for that payload: two notices for each of the 4 samples the owner may hold,
+/// and one message in progress.
 pub const fn service(payload_bytes: u64) -> LinkLimits {
     let limits = Limits {
         name: "service",
