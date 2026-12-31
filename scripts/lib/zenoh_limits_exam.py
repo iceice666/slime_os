@@ -38,9 +38,14 @@ RECORD_PIN = [
 ]
 PINNED = {
     "formatVersion": 1, "recordMagic": int.from_bytes(b"SLIMEZL\0", "little"), "recordBytes": 48, "maxCount": 65535,
-    "maxSampleBytes": 1048576, "maxKeyBytes": 129, "maxStackBytes": 4294967295, "limitsCursor": 4294967295,
+    "maxKeyBytes": 129, "maxStackBytes": 4294967295, "limitsCursor": 4294967295,
 }
 MAGIC = b"SLIMEZL\0"
+# The sample bound: the old 1 MiB, or the widest value the 4-byte field holds (`zenoh-sample-unbounded`). The exam reads which one
+# the schema states, so it holds before and after, and it refuses any other value.
+SAMPLE_BOUNDS = (1048576, 4294967295)
+BOUND = int(re.search(r"^maxSampleBytes :: Int = (\d+);", limits.SCHEMA.read_text(encoding="utf-8"), re.M).group(1))
+PINNED["maxSampleBytes"] = BOUND
 # Every value differs, so a layout with two limits swapped writes different bytes and the encoder controls can tell.
 HONEST_LIMITS = {"holders": 4, "ring_slots": 5, "sample_bytes": 12, "key_bytes": 129, "local_subscriptions": 3, "stack_bytes": 65536}
 
@@ -64,6 +69,7 @@ def schema_facts(text: str | None = None) -> list[str]:
     except client.ClientError as error:
         raise LimitsExamError(str(error)) from error
     out = []
+    _need(found.get("maxSampleBytes") in SAMPLE_BOUNDS, f"limits: maxSampleBytes is {found.get('maxSampleBytes')}, this version requires one of {SAMPLE_BOUNDS}")
     for name, wanted in PINNED.items():
         _need(found.get(name) == wanted, f"limits: {name} is {found.get(name)}, this version requires {wanted}")
         out.append(f"constant {name} {wanted}")
@@ -102,7 +108,7 @@ HONEST = (
     ("the sample limits", HONEST_LIMITS),
     ("every limit at its lowest", {name: 1 for name in limits.LIMIT_FIELDS}),
     ("every count at its highest", {**HONEST_LIMITS, "holders": 65535, "ring_slots": 65535, "local_subscriptions": 65535}),
-    ("the longest sample", {**HONEST_LIMITS, "sample_bytes": 1048576}),
+    ("the longest sample", {**HONEST_LIMITS, "sample_bytes": BOUND}),
     ("the longest key", {**HONEST_LIMITS, "key_bytes": 129}),
     ("the largest stack", {**HONEST_LIMITS, "stack_bytes": 4294967295}),
     ("two holders and two rows", {"holders": 2, "ring_slots": 4, "sample_bytes": 12, "key_bytes": 129, "local_subscriptions": 3, "stack_bytes": 32768}),
@@ -133,7 +139,7 @@ SCHEMA_EDITS = (
     ("the version raised", _edit("formatVersion :: Int = 1;", "formatVersion :: Int = 2;")),
     ("the record size changed", _edit("recordBytes :: Int = 48;", "recordBytes :: Int = 49;")),
     ("the count bound raised", _edit("maxCount :: Int = 65535;", "maxCount :: Int = 65536;")),
-    ("the sample bound raised", _edit("maxSampleBytes :: Int = 1048576;", "maxSampleBytes :: Int = 1048577;")),
+    ("the sample bound raised", _edit(f"maxSampleBytes :: Int = {BOUND};", f"maxSampleBytes :: Int = {BOUND + 1};")),
     ("the key bound raised", _edit("maxKeyBytes :: Int = 129;", "maxKeyBytes :: Int = 130;")),
     ("the stack bound lowered", _edit("maxStackBytes :: Int = 4294967295;", "maxStackBytes :: Int = 4294967294;")),
     ("the cursor changed", _edit("limitsCursor :: Int = 4294967295;", "limitsCursor :: Int = 4294967294;")),
@@ -180,7 +186,7 @@ REFUSED_INPUTS = tuple(
         ("holders above the count bound", _with(holders=65536)),
         ("ring slots above the count bound", _with(ring_slots=65536)),
         ("local subscriptions above the count bound", _with(local_subscriptions=65536)),
-        ("a sample above its bound", _with(sample_bytes=1048577)),
+        ("a sample above its bound", _with(sample_bytes=BOUND + 1)),
         ("a key above its bound", _with(key_bytes=130)),
         ("a stack above 32 bits", _with(stack_bytes=4294967296)),
         ("a negative limit", _with(holders=-1)),
@@ -230,7 +236,8 @@ CORRUPTIONS = (
     ("a record with ring slots of zero", _put(28, 0)),
     ("a record with ring slots above the bound", _put(28, 65536)),
     ("a record with a sample of zero bytes", _put(32, 0)),
-    ("a record with a sample above the bound", _put(32, 1048577)),
+    # No 4-byte value is above the widest bound, so once the bound is that wide this slot refuses a key of the widest value instead.
+    ("a record with a sample above the bound" if BOUND < 4294967295 else "a record with a key of the widest value", _put(32, BOUND + 1) if BOUND < 4294967295 else _put(36, 4294967295)),
     ("a record with a key of zero bytes", _put(36, 0)),
     ("a record with a key above the bound", _put(36, 130)),
     ("a record with local subscriptions of zero", _put(40, 0)),
