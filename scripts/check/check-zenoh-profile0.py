@@ -7173,8 +7173,8 @@ def counts_main(controls_only: bool) -> int:
     return 0
 
 
-SAMPLE_BOUND_CASES = 7
-SAMPLE_BOUND_CONTROLS = 7
+SAMPLE_BOUND_CASES = 11
+SAMPLE_BOUND_CONTROLS = 10
 
 
 def sample_bound_main(controls_only: bool) -> int:

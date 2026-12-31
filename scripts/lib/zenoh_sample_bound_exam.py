@@ -20,10 +20,13 @@ from __future__ import annotations
 import re
 
 import zenoh_facts as facts
+import zenoh_grants_exam as grants
 import zenoh_limits as limits
 from harness import ROOT
 
 WIDE = 4294967295
+# The largest ring the grants contract forms, in bytes: 2 to the 62, half the 63-bit integer it evaluates in.
+RING = 4611686018427387904
 LIMITS_SCHEMA = "contracts/zenoh-service-limits/v1/schema.zt"
 GRANTS_SCHEMA = "contracts/zenoh-service-grants/v1/schema.zt"
 LIMITS_RUST = "components/proto/src/zenoh_service_limits_wire.rs"
@@ -36,6 +39,10 @@ FACTS: tuple[facts.Fact, ...] = (
     ("grants-schema-bound", GRANTS_SCHEMA, rf"^maxSampleBytes :: Int = {WIDE};$", f"maxSampleBytes :: Int = {WIDE};"),
     ("limits-rust-bound", LIMITS_RUST, rf"^pub const MAX_SAMPLE_BYTES: u32 = {WIDE};$", f"pub const MAX_SAMPLE_BYTES: u32 = {WIDE};"),
     ("grants-rust-bound", GRANTS_RUST, rf"^pub const MAX_SAMPLE_BYTES: u32 = {WIDE};$", f"pub const MAX_SAMPLE_BYTES: u32 = {WIDE};"),
+    ("grants-ring-bound", GRANTS_SCHEMA, rf"^maxRingBytes :: Int = {RING};$", f"maxRingBytes :: Int = {RING};"),
+    ("grants-ring-guard", GRANTS_SCHEMA,
+     r"^\s*&& rec\.limits\.holders \* rec\.limits\.ringSlots <= maxRingBytes / \(rec\.limits\.sampleBytes \+ slotOverheadBytes\)$",
+     "    && rec.limits.holders * rec.limits.ringSlots <= maxRingBytes / (rec.limits.sampleBytes + slotOverheadBytes)"),
 )
 # The decoder's test adds one to each bound to build a record above it. At the widest `u32` that addition overflows, so the test
 # must not do it for every bound. A line that adds one without a check is the defect this item removes.
@@ -47,8 +54,12 @@ ABSENT: tuple[facts.Fact, ...] = (
 HONEST = {"holders": 4, "ring_slots": 5, "sample_bytes": WIDE, "key_bytes": 129, "local_subscriptions": 3, "stack_bytes": 65536}
 REFUSED = {**HONEST, "sample_bytes": WIDE + 1}
 ENCODER_CASES = 2
-CASES = len(FACTS) + len(ABSENT) + ENCODER_CASES
-CONTROLS = len(FACTS) + len(ABSENT) + 2
+# The real decoder, on two records. 65535 holders and 65535 slots at the widest sample must be refused and not end in an evaluator
+# error, and a small record with a large sample and a stack that covers it must be accepted.
+DECODER_CASES = 2
+CASES = len(FACTS) + len(ABSENT) + ENCODER_CASES + DECODER_CASES
+# Each fact and the absent line, two wrong encoders, and the schema without the guard.
+CONTROLS = len(FACTS) + len(ABSENT) + 2 + 1
 
 
 class SampleBoundError(Exception):
@@ -91,6 +102,22 @@ def check_encoder(encode=None) -> int:
     raise SampleBoundError(f"the encoder accepted a sample of {WIDE + 1} bytes")
 
 
+def check_decoder(schema: str | None = None) -> int:
+    """The grants contract's real decoder on two records. A record that cannot form its ring product is refused, and a large
+    sample that its stack covers is accepted. `schema` replaces the contract, so a control can run the same cases on one that
+    lacks the guard."""
+    oversized = grants.record(holders=65535, slots=65535, sample=WIDE, stack=WIDE)
+    covered = grants.record(holders=3, slots=4, sample=100000000, stack=WIDE)
+    try:
+        refused = not grants.contract_accepts(oversized, schema)
+        accepted = grants.contract_accepts(covered, schema)
+    except grants.GrantsError as error:
+        raise SampleBoundError(f"the grants decoder ended in an error and not a refusal: {' '.join(str(error).split())[:160]}") from error
+    _need(refused, "the grants decoder accepted a record of 65535 holders, 65535 slots and the widest sample")
+    _need(accepted, "the grants decoder refused a record of 3 holders, 4 slots and a sample of 100000000 bytes with a stack that covers it")
+    return DECODER_CASES
+
+
 def _wrong_encoders():
     def refuses_wide(values):
         if values["sample_bytes"] > 1048576:
@@ -104,16 +131,20 @@ def _wrong_encoders():
 
 
 def controls() -> int:
-    """Each declaration removed in turn is refused by name, the decoder line put back is refused, and a wrong encoder is refused."""
+    """Each declaration removed in turn is refused by name, the decoder line put back is refused by name, a wrong encoder is
+    refused, and the grants contract without the guard is refused."""
     try:
         refused = facts.controls(FACTS)
     except facts.FactsError as error:
         raise SampleBoundError(str(error)) from error
+    corpus = facts.honest_corpus(FACTS)
     for name, path, pattern, example in ABSENT:
         _need(re.search(pattern, example, re.MULTILINE) is not None, f"{name}: its example does not match its own pattern")
+        put_back = {**corpus, path: example + "\n"}
         try:
-            check_facts(lambda p, example=example, path=path: example + "\n" if p == path else read_file(p).replace(example, ""))
-        except SampleBoundError:
+            check_facts(lambda p, put_back=put_back: put_back.get(p, ""))
+        except SampleBoundError as error:
+            _need(str(error).startswith(f"{name}:"), f"{name}: refused at the wrong fact: {error}")
             refused += 1
             continue
         raise SampleBoundError(f"control: the exam accepted {name} put back")
@@ -124,11 +155,19 @@ def controls() -> int:
             refused += 1
             continue
         raise SampleBoundError(f"control: the exam accepted {label}")
+    # The contract at the wide bound without the guard: the oversized record is an evaluator error, which the case refuses.
+    unguarded = grants.SCHEMA.read_text(encoding="utf-8").replace(f"maxSampleBytes :: Int = {grants.SAMPLE_BOUND};", f"maxSampleBytes :: Int = {WIDE};")
+    try:
+        check_decoder(unguarded)
+    except SampleBoundError:
+        refused += 1
+    else:
+        raise SampleBoundError("control: the exam accepted a grants contract with no ring guard")
     return refused
 
 
 def check_all() -> int:
-    return check_facts() + check_encoder()
+    return check_facts() + check_encoder() + check_decoder()
 
 
 def item_pins() -> tuple[int, int]:
