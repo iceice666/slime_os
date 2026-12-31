@@ -1,0 +1,38 @@
+s ::= import "./schema.zt";
+h ::= import "./helpers.zt";
+
+item :: s.Item = (h.task "01a2cb6e-93f0-702b-8f6f-36502f1fe753" "zenoh-payload-pending" "zenoh-service-core"
+  "The aggregate check classifies the Zenoh payload knob before the builder reads it"
+  "`zenoh-service-sized` makes the image builder export the sample size of the Zenoh service as `SLIME_ZENOH_PAYLOAD`, from the `sampleBytes` of the service instance. `check-system-image-aggregate.py` refuses a quoted `SLIME_*` name that is in no class, and a classified name that no build script reads, so the builder pull request and the class entry cannot land in either order without a red gate. The checker is a grader, so the builder pull request may not carry the entry (V3). This item adds the name to the set `PENDING_FIRST_READ`, as `zenoh-counts-graders` did for the two count knobs, so the builder lands green. A later planning pull request moves the name into `CLOSURE_DECLARED` and deletes the set.")
+  with {
+    depends = { "01a2c658-2aea-7584-b1ce-1d4ce8e0f625"; };
+    supersedes = { "01a2c658-2aea-7584-b1ce-1d4ce8e0f625/the-two-names-are-closure-declared"; };
+    owns = {
+      "scripts/check/check-system-image-aggregate.py";
+    };
+    nonGoals = {
+      h.nonGoal "The builder, the knob list of `components/build-support` and `main.rs`. `zenoh-service-sized` owns them, and its implementation merges after this item." h.agentDefault;
+      h.nonGoal "Moving the name into `CLOSURE_DECLARED` and deleting the set. That is a later planning pull request, after the builder reads the name." h.agentDefault;
+      h.nonGoal "The other classes and controls of the aggregate check. They keep their names and their members." h.agentDefault;
+    };
+    requirements = {
+      h.req "the-count-names-stay-closure-declared"
+        "`SLIME_ZENOH_HOLDERS` and `SLIME_ZENOH_ROWS` stay in `CLOSURE_DECLARED` of `check-system-image-aggregate.py`, and no other class holds them. This restates what `zenoh-counts-declared` stated and keeps true. The two things that item stated about the set, that `PENDING_FIRST_READ` does not exist and that the check refuses every classified name no build script reads, this item retires: the set exists and holds `SLIME_ZENOH_PAYLOAD` until the pull request that moves it into `CLOSURE_DECLARED`."
+        { "system_image_closure_aggregate_check"; };
+      h.req "the-pending-set-holds-the-payload-knob"
+        "`PENDING_FIRST_READ` in `check-system-image-aggregate.py` holds `SLIME_ZENOH_PAYLOAD`. A name in it is classified, is not reported as read by no build script, and may not be in another class. The gate passes before and after the builder reads the name."
+        { "system_image_closure_aggregate_check"; };
+    };
+    acceptance = {
+      h.observed "system_image_closure_aggregate_check";
+    };
+    decisions = {
+      h.decided "a-pending-set-and-a-new-item-that-supersedes-the-count-requirement"
+        "The payload knob is classified in `PENDING_FIRST_READ`, and a new item supersedes the requirement of `zenoh-counts-declared` that says the set does not exist."
+        "the builder pull request cannot carry the class entry, because the checker is a grader (V3), and a new knob needs a class before the builder reads it. The set is the route the human chose for the two count knobs and again for this one. The count item's requirement states that the set does not exist and that the check refuses every classified name no build script reads, and this item makes both false, so it is superseded and not left to turn false"
+        (h.fromHuman "Same route, a pending set" "board question 'How should the new SLIME_ZENOH_PAYLOAD knob get past the aggregate check?', answered by the human in this task")
+        { "the-pending-set-holds-the-payload-knob"; "the-count-names-stay-closure-declared"; };
+    };
+  };
+
+item
