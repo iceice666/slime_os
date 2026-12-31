@@ -28,6 +28,14 @@ A sample payload is at most 4080 bytes, because the header and the payload fill 
 
 The adapter has one outstanding request, as the network service adapter has. A missing or malformed completion poisons the session.
 
+## Version 2
+
+[`v2/schema.zt`](v2/schema.zt) moves one sample of up to 8176 bytes in two chunks of the 4096-byte data page. Chunk 0 of a take shares the page with the 16-byte sample header, so it holds 4080 bytes. Chunk 1 holds a whole page, 4096 bytes.
+
+Version 1 keeps its limit of 4080 bytes. Every request and completion carries its version. The service answers a request of version 1 in version 1, and a request of version 2 in version 2.
+
+`just zenoh_service_client_v2_check` judges the v2 schema. `just zenoh_service_client_v2_wire_check` judges its wire records.
+
 ## Judge
 
 `scripts/lib/zenoh_client_exam.py` reads this schema as text and derives every fact. It checks the layouts against `contracts/io-queue/v1` and `contracts/zenoh-service-grants/v1`. Run it with `just zenoh_service_client_check`.

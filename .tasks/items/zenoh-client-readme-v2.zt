@@ -5,6 +5,7 @@ item :: s.Item = (h.task "01a2c806-2d94-7291-bf52-ad34a736bee2" "zenoh-client-re
   "The Zenoh service client README points at version 2 of the protocol"
   "contracts/zenoh-service-client/README.md describes version 1 only. It says a sample is at most 4080 bytes and that the holder with a larger sample is outside the version. The directory holds a v2 schema that moves a sample of up to 8176 bytes in two chunks, and the service and the holder adapter speak it. A reader of the README finds no pointer to v2. The architecture page already states the chunked protocol. The README edit was held out of the documentation PR for version 2, because it is implementation class and no active item owned that path.")
   with {
+    intent = #active;
     owns = {
       "contracts/zenoh-service-client/README.md";
     };
