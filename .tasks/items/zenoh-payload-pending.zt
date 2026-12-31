@@ -5,6 +5,7 @@ item :: s.Item = (h.task "01a2cb6e-93f0-702b-8f6f-36502f1fe753" "zenoh-payload-p
   "The aggregate check classifies the Zenoh payload knob before the builder reads it"
   "`zenoh-service-sized` makes the image builder export the sample size of the Zenoh service as `SLIME_ZENOH_PAYLOAD`, from the `sampleBytes` of the service instance. `check-system-image-aggregate.py` refuses a quoted `SLIME_*` name that is in no class, and a classified name that no build script reads, so the builder pull request and the class entry cannot land in either order without a red gate. The checker is a grader, so the builder pull request may not carry the entry (V3). This item adds the name to the set `PENDING_FIRST_READ`, as `zenoh-counts-graders` did for the two count knobs, so the builder lands green. A later planning pull request moves the name into `CLOSURE_DECLARED` and deletes the set.")
   with {
+    intent = #active;
     depends = { "01a2c658-2aea-7584-b1ce-1d4ce8e0f625"; };
     supersedes = { "01a2c658-2aea-7584-b1ce-1d4ce8e0f625/the-two-names-are-closure-declared"; };
     owns = {
