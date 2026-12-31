@@ -5,6 +5,7 @@ item :: s.Item = (h.task "01a2ca6e-497b-738b-a996-d4bb765d7324" "zenoh-sample-un
   "The Zenoh service's sample size has no ceiling of its own"
   "The limits record and the grants contract both state `maxSampleBytes` as 1048576. The service cannot be configured for a larger sample, although the record holds a sample size in a 32-bit field. The human asked that the sample size follow the generation with no arbitrary ceiling. This item states the bound as 4294967295, the widest value that field holds, in both schemas, in place, so the record layout and its version stay and a record written before stays valid. The old bound was also what kept the grants contract's arithmetic under its 63-bit integers: 65535 * 65535 * (1048576 + 32) is 4.5e15, and at the wide bound the same product is 1.8e19, twice the 9.2e18 an integer holds. A Zutai `Int` is an `i64` with checked arithmetic, and a record at 65535 holders, 65535 slots and the widest sample ends in an evaluator error, which a decoder must not do. This item therefore adds a guard to `grantsOk` that refuses such a record before it forms the product, with `maxRingBytes` and a division. What a sample can then be is what the declared stack covers, and the stack is a 32-bit field. The decoder's own test adds one to each bound, and that addition overflows a 32-bit integer at the widest bound, so the test changes too.")
   with {
+    intent = #active;
     supersedes = { "01a1b49c-aec1-760f-a2b8-9a03db01b103"; };
     owns = {
       "contracts/zenoh-service-limits/v1/schema.zt";

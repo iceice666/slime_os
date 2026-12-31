@@ -11,11 +11,11 @@
 --
 -- Each bound has a source:
 --
--- * A count is at most 65535 and a sample is at most 1048576 bytes, the bounds of `zenoh-service-grants/v1`
+-- * A count is at most 65535 and a sample is at most 4294967295 bytes, the bounds of `zenoh-service-grants/v1`
 --   (`maxCount` and `maxSampleBytes`). A key is at most 129 bytes, the profile's `maxKeyBytes`, as in
 --   `zenoh-service-grants-table/v1`, because a longer key could never be sent.
--- * Every field is 32 bits. Of the sample, key and count bounds the largest is `maxSampleBytes`, 1048576. The stack
---   bound is `maxStackBytes`, 4294967295, the largest value four bytes hold, and a stack may exceed `maxSampleBytes`.
+-- * Every field is 32 bits. The sample bound and the stack bound are both 4294967295, the largest value four bytes hold,
+--   so neither is a number chosen for the service. What a sample can be is what the declared stack covers.
 -- * The stack is a declared number. The generation builder checks it against its own bound and does not evaluate
 --   `zenoh-service-grants/v1` (`requiredStack`), so that contract is not a generation input. The service holds its
 --   own storage, and it refuses to start when the declared stack is more than it was built with.
@@ -24,7 +24,7 @@ formatVersion :: Int = 1;
 recordMagic :: Int = 21491351925902419; -- `SLIMEZL` and a zero byte, little-endian
 recordBytes :: Int = 48;
 maxCount :: Int = 65535;
-maxSampleBytes :: Int = 1048576;
+maxSampleBytes :: Int = 4294967295;
 maxKeyBytes :: Int = 129;
 maxStackBytes :: Int = 4294967295;
 

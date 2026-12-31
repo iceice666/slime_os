@@ -4,7 +4,7 @@
 pub const FORMAT_VERSION: u32 = 1;
 pub const RECORD_BYTES: usize = 48;
 pub const MAX_COUNT: u32 = 65535;
-pub const MAX_SAMPLE_BYTES: u32 = 1048576;
+pub const MAX_SAMPLE_BYTES: u32 = 4294967295;
 pub const MAX_KEY_BYTES: u32 = 129;
 pub const MAX_STACK_BYTES: u32 = 4294967295;
 pub const LIMITS_CURSOR: usize = 4294967295;

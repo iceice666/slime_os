@@ -219,7 +219,22 @@ mod tests {
             (4, MAX_COUNT),
         ] {
             let mut over = [2, 4, 12, 64, 3, 32768];
-            over[index] = high + 1;
+            // A bound that is the widest `u32` has no value above it, because the record's field cannot hold one.
+            let Some(above) = high.checked_add(1) else {
+                assert_eq!(
+                    high,
+                    u32::MAX,
+                    "only the widest bound has no value above it"
+                );
+                let mut at = [2, 4, 12, 64, 3, 32768];
+                at[index] = high;
+                assert!(
+                    Limits::decode(&record(at)).is_ok(),
+                    "limit {index} at the widest bound"
+                );
+                continue;
+            };
+            over[index] = above;
             assert_eq!(
                 Limits::decode(&record(over)),
                 Err(DecodeError::OutOfBounds),

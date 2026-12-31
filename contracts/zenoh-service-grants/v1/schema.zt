@@ -41,11 +41,14 @@ formatVersion :: Int = 1;
 maxKeyBytes :: Int = 65535;
 
 -- Arithmetic, not a design cap. Holders, delivery slots, rows and local subscriptions are each at most
--- 65535, and a slot holds at most 1048576 payload bytes, so the largest product the contract forms,
--- 65535 * 65535 * (1048576 + 32), is 4.5e15 and stays under the 9.2e18 its 63-bit integers hold. A
--- declaration past a bound is refused and not evaluated.
+-- 65535. A sample is at most 4294967295 bytes, the widest value the limits record's 32-bit field holds, so the
+-- product of holders, slots and a slot of that size, 65535 * 65535 * (4294967295 + 32), is 1.8e19 and would pass the
+-- 9.2e18 the contract's 63-bit integers hold. `maxRingBytes` is half of that, and `grantsOk` refuses a declaration
+-- whose holders and slots pass `maxRingBytes` divided by a slot, before it forms any product. A declaration past a
+-- bound is refused and not evaluated. What a sample can then be is what the declared stack covers.
 maxCount :: Int = 65535;
-maxSampleBytes :: Int = 1048576;
+maxSampleBytes :: Int = 4294967295;
+maxRingBytes :: Int = 4611686018427387904;
 
 -- A holder is named as a binding is: 1 to 32 lowercase letters, digits, hyphens and underscores
 -- (`network-application/v3`).
@@ -194,6 +197,7 @@ grantsOk :: Grants -> Bool
     && rec.limits.ringSlots >= 1 && rec.limits.ringSlots <= maxCount
     && rec.limits.sampleBytes >= 1 && rec.limits.sampleBytes <= maxSampleBytes
     && rec.limits.keyBytes >= 1 && rec.limits.keyBytes <= maxKeyBytes
+    && rec.limits.holders * rec.limits.ringSlots <= maxRingBytes / (rec.limits.sampleBytes + slotOverheadBytes)
     && limitsOk rec.limits (rowCount rec.grants)
     && allRowsOk rec.limits rec.grants
     && pairsDistinct rec.grants
