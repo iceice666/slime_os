@@ -7,7 +7,7 @@ The contract sets no count of its own. The record declares the holders, the deli
 Each remaining bound has a source.
 
 - A key is at most 65535 bytes, because its length travels as a 16-bit field in the profile ([`zenoh-link-limits/v1`](../zenoh-link-limits/README.md)).
-- A count is at most 65535 and a sample at most 1048576 bytes. The largest product the contract forms then stays under the 63-bit integers of its arithmetic.
+- A count is at most 65535 and a sample at most 4294967295 bytes, the widest value the limits record's 32-bit field holds. A sample larger than that is not a record the service can read. The contract's integers are 63 bits, and 65535 * 65535 * (4294967295 + 32) is twice what they hold, so `grantsOk` refuses a declaration whose holders and slots pass `maxRingBytes` divided by a slot (`maxRingBytes` is 2^62), before it forms any product. What a sample can then be is what the declared stack covers: the rings are counted inside `stackBytes`, a 32-bit field too, so a sample is about 256 MiB at 4 holders and 4 slots and about 3 MiB at 32 holders and 48 slots.
 - A holder is named as a binding is in `network-application/v4`. It uses 1 to 32 lowercase letters, digits, hyphens and underscores.
 - A key uses ASCII letters, digits and the characters `/ _ - : . ~`. It has no empty segment. The contract refuses a wildcard, a query mark, a fragment mark and a non-ASCII character. The demo's key and an `rmw_zenoh` key (`<domain>/<topic>/<type>/<hash>`) are inside that set.
 - The rows may not name more holders than the record declares.
