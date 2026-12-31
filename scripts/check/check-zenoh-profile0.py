@@ -7152,8 +7152,9 @@ def run_payload() -> list[str]:
     missing = [name for name in PAYLOAD_TESTS if name not in passed]
     if missing:
         fail(f"payload: the exam's test did not run and pass: {', '.join(missing)}")
-    # The test prints through the library's `line` helper, which puts `linkv3` in front of its text.
-    return [line[len("linkv3 "):] for line in exam_lines(stdout) if line.startswith("linkv3 follows ")]
+    # The test prints through its own helper with the marker `payload`, so the reader slice, which keeps every `linkv3` line of the
+    # module and runs this test too, does not see them.
+    return [line[len("payload "):] for line in exam_lines(stdout) if line.startswith("payload ")]
 
 
 def payload_main(controls_only: bool) -> int:
