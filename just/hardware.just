@@ -811,8 +811,7 @@ zenoh_service_heap_wiring_check:
 # Judges that the holder and row counts of the Zenoh service come from the generation's manifest. The judge reads the
 # declarations of the builder, the knob list of build-support and main.rs, and runs the builder function on synthetic manifests:
 # it exports the counts, exports none for a manifest without the service, and refuses a count that is not a positive integer.
-# `option_env!` end to end is shown by the booted checks of the service. The expectation is scripts/lib/zenoh_counts_exam.py.
-# The recipe fails until the implementation lands.
+# No bound target observes a build that holds a count other than its default. The expectation is scripts/lib/zenoh_counts_exam.py.
 [group('hardware')]
 zenoh_service_counts_check:
     python3 scripts/check/check-zenoh-profile0.py --slice counts
