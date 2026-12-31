@@ -7178,9 +7178,10 @@ SAMPLE_BOUND_CONTROLS = 10
 
 
 def sample_bound_main(controls_only: bool) -> int:
-    """The sample size has no ceiling of its own: the two schemas and their generated Rust state the widest 32-bit bound, the
-    decoder's test no longer adds one to it, and the encoder takes the widest sample. The controls run first. The slice fails on
-    the files as they were."""
+    """The sample size has no ceiling of its own: the two schemas and their generated Rust state the widest 32-bit bound, the grants
+    contract states `maxRingBytes` and a guard that refuses a ring it cannot form, the decoder's test no longer adds one to the
+    bound, the encoder takes the widest sample, and the grants decoder refuses an oversized record and accepts a covered one. The
+    controls run first. The slice fails on the files as they were."""
     exam = zenoh_sample_bound_exam
     try:
         refused_controls = exam.controls()

@@ -12,6 +12,7 @@ item :: s.Item = (h.task "01a2ca6e-497b-738b-a996-d4bb765d7324" "zenoh-sample-un
       "components/proto/src/zenoh_service_limits_wire.rs";
       "components/proto/src/zenoh_service_grants.rs";
       "components/proto/src/zenoh_service_limits.rs";
+      "contracts/zenoh-service-grants/README.md";
     };
     nonGoals = {
       h.nonGoal "A new version of the limits record or the grants contract. The change is in place, because the field already holds the wider value. A record of version 1 with a sample above 1048576 was refused before, and is accepted after." h.agentDefault;
@@ -28,6 +29,9 @@ item :: s.Item = (h.task "01a2ca6e-497b-738b-a996-d4bb765d7324" "zenoh-sample-un
       h.req "the-grants-contract-refuses-a-ring-it-cannot-form"
         "`zenoh-service-grants/v1/schema.zt` states `maxRingBytes` as 4611686018427387904, and `grantsOk` refuses a record whose `holders * ringSlots` is above `maxRingBytes / (sampleBytes + slotOverheadBytes)` before it forms any product. A record of 65535 holders, 65535 ring slots and a sample of 4294967295 bytes is refused, and is not an evaluator error. A record of 3 holders, 4 slots and a sample of 100000000 bytes with a stack that covers it is accepted. The exam decodes both records with the real decoder."
         { "zenoh_service_sample_bound_check"; };
+      h.req "the-grants-readme-states-the-new-bound"
+        "`contracts/zenoh-service-grants/README.md` no longer says a sample is at most 1048576 bytes or gives the 63-bit product of that bound as its reason. It states the wide bound, the guard and what a sample can then be. The human acceptance `readme-read` judges it, since nothing reads its prose."
+        { "readme-read"; };
       h.req "the-decoder-test-does-not-overflow"
         "The decoder test of `zenoh_service_limits.rs` does not add one to a bound that is the widest 32-bit value. The recipe refuses the line `over[index] = high + 1;`."
         { "zenoh_service_sample_bound_check"; };
@@ -47,6 +51,8 @@ item :: s.Item = (h.task "01a2ca6e-497b-738b-a996-d4bb765d7324" "zenoh-sample-un
         h.count "casesObserved" 36;
         h.count "negativeControlsRefused" 113;
       };
+      h.human "readme-read"
+        "Read contracts/zenoh-service-grants/README.md on main. Does it state the wide bound of 4294967295, the guard that refuses a ring the contract cannot form, and that a sample is what the declared stack covers, and does it no longer say a sample is at most 1048576 bytes? Answer yes only if all four hold. Note the commit.";
       h.observedWhere "zenoh_grants_check" {
         h.count "casesObserved" 68;
         h.count "negativeControlsRefused" 77;

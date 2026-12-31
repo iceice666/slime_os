@@ -1,18 +1,24 @@
-"""Judge that the Zenoh service's sample size has no ceiling of its own.
+"""Judge that the Zenoh service's sample size has no ceiling of its own, and that the grants contract still refuses what it cannot
+evaluate.
 
-`maxSampleBytes` is 1048576 in `zenoh-service-limits/v1` and `zenoh-service-grants/v1`. Nothing about a sample needs it: the
-limits record holds the size in a 32-bit field, and the memory a generation declares is what holds a sample. `zenoh-sample-
-unbounded` states the bound as 4294967295, the widest value that field holds, in place, so the record layout and its version
-do not change and a record written before it stays valid.
+`maxSampleBytes` is 1048576 in `zenoh-service-limits/v1` and `zenoh-service-grants/v1`. The limits record holds the size in a
+32-bit field, and `zenoh-sample-unbounded` states the bound as 4294967295, the widest value that field holds, in place, so the
+record layout and its version do not change and a record written before it stays valid. The old bound also kept the grants
+contract's ring product under its 63-bit integers, so the contract gains `maxRingBytes` and a guard in `grantsOk` that refuses a
+record whose ring it cannot form, before any product is formed.
 
 The limits and grants exams accept either value of the bound, so they hold before and after the change and cannot tell the two
-apart. This module is the strict half. It fails on the files as they were and passes only once both schemas and both generated
-Rust files state the wide bound, the decoder's test no longer adds one to a bound that is the widest `u32`, and the builder's
-encoder takes the widest sample and refuses the next value.
+apart. This module is the strict half. It fails on the files as they were and passes only once:
 
-A declaration shows that code exists and not what it does, so the encoder is also run. The Rust decoder is run by its own unit
-test, which the implementation changes and which no recipe here binds. The judge is trusted only after it refuses a file set
-without each declaration and refuses an encoder that is wrong in either direction.
+* both schemas and both generated Rust files state the wide bound, and the grants schema states `maxRingBytes` and the guard;
+* the decoder's test no longer adds one to a bound that is the widest `u32`;
+* the builder's encoder takes the widest sample and refuses the next value;
+* the grants contract's real decoder refuses a record of 65535 holders, 65535 slots and the widest sample, and accepts a record of
+  3 holders, 4 slots and a sample of 100000000 bytes with a stack that covers it.
+
+A declaration shows that code exists and not what it does, so the encoder and the decoder are also run. The Rust decoder is run
+by its own unit test, which the implementation changes and which no recipe here binds. The judge is trusted only after it refuses
+a file set without each declaration, an encoder that is wrong in either direction, and a grants contract with no guard.
 """
 
 from __future__ import annotations
@@ -102,6 +108,15 @@ def check_encoder(encode=None) -> int:
     raise SampleBoundError(f"the encoder accepted a sample of {WIDE + 1} bytes")
 
 
+GUARD_LINE = "    && rec.limits.holders * rec.limits.ringSlots <= maxRingBytes / (rec.limits.sampleBytes + slotOverheadBytes)\n"
+
+
+def without_guard(text: str) -> str:
+    """The grants contract text with the sample bound at the wide value and the ring guard removed, whatever it held."""
+    text = re.sub(r"^maxSampleBytes :: Int = \d+;$", f"maxSampleBytes :: Int = {WIDE};", text, flags=re.MULTILINE)
+    return text.replace(GUARD_LINE, "")
+
+
 def check_decoder(schema: str | None = None) -> int:
     """The grants contract's real decoder on two records. A record that cannot form its ring product is refused, and a large
     sample that its stack covers is accepted. `schema` replaces the contract, so a control can run the same cases on one that
@@ -155,8 +170,11 @@ def controls() -> int:
             refused += 1
             continue
         raise SampleBoundError(f"control: the exam accepted {label}")
-    # The contract at the wide bound without the guard: the oversized record is an evaluator error, which the case refuses.
-    unguarded = grants.SCHEMA.read_text(encoding="utf-8").replace(f"maxSampleBytes :: Int = {grants.SAMPLE_BOUND};", f"maxSampleBytes :: Int = {WIDE};")
+    # The grants contract at the wide bound with no guard. It is built from the schema text whatever the tree states: the bound is
+    # set to the wide value and the guard line is removed, so the control is the same before and after the implementation. Without
+    # the guard the oversized record is an evaluator error, which the decoder case refuses.
+    unguarded = without_guard(grants.SCHEMA.read_text(encoding="utf-8"))
+    _need(GUARD_LINE not in unguarded, "control: the contract built without the guard still holds the guard line")
     try:
         check_decoder(unguarded)
     except SampleBoundError:
