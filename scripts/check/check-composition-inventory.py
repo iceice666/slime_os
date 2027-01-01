@@ -374,6 +374,8 @@ rejected("a spec-native row missing its system spec", spec_native_without_system
 def manifests() -> dict[str, dict]:
     """The reference fixture and every composition, decoded, by file stem."""
     paths = [GENERATION_FIXTURES / "valid.zti", *sorted(GENERATION_COMPOSITIONS.glob("*.zti"))]
+    if len({path.stem for path in paths}) != len(paths):
+        fail("a composition has the name of the reference fixture, so one list of pins would serve both")
     prefetch(("json", path, path, "SLIME_COMPOSITION_PATH") for path in paths)
     return {
         path.stem: json.loads(evaluate("json", path, input_path=path, env_var="SLIME_COMPOSITION_PATH"))
@@ -381,71 +383,63 @@ def manifests() -> dict[str, dict]:
     }
 
 
-MANIFESTS = manifests()
-entered = [line for name, manifest in MANIFESTS.items() for line in component_abi_pins.added(name, manifest)]
-if entered:
-    fail(
-        f"{len(entered)} new slot pin(s) with reason componentAbi: {', '.join(entered)}. "
-        "The component must find the grant by name, which needs no pin"
-    )
-ABI_PINS = sum(len(component_abi_pins.pins(manifest)) for manifest in MANIFESTS.values())
-if ABI_PINS == 0:
-    fail("no composition pins a slot for componentAbi, so this rule judges nothing and must be retired")
-
-
-def pin_refused(label: str, name: str, source: str, expected: set[tuple[str, str]], mutate) -> None:
-    """One mutation of the manifest `source`, judged as `name`. Exactly the `expected` pins must be refused."""
-    global REFUSALS
-    manifest = copy.deepcopy(MANIFESTS[source])
-    mutate(manifest)
-    wanted = [f"{name}: {holder}/{grant}" for holder, grant in sorted(expected)]
-    if not wanted or component_abi_pins.added(name, manifest) != wanted:
-        fail(f"{label}: refused {component_abi_pins.added(name, manifest)}, not {wanted}")
-    REFUSALS += 1
+def judge_pins(values: dict[str, dict], frozen: dict = component_abi_pins.FROZEN) -> int:
+    """Refuse a componentAbi pin that `frozen` does not list. Returns the number of such pins."""
+    entered = [line for name, value in values.items() for line in component_abi_pins.added(name, value, frozen)]
+    if entered:
+        refuse(f"new slot pins with reason componentAbi: {', '.join(entered)}")
+    return sum(len(component_abi_pins.pins(value)) for value in values.values())
 
 
 def pin_controls() -> None:
-    """A pin may leave. None may enter: in a new composition, beside the listed ones, or in the place of one."""
-    reason = component_abi_pins.REASON
-    source = next(
-        name
-        for name, manifest in MANIFESTS.items()
-        if component_abi_pins.pins(manifest)
-        and any("slot" not in binding for instance in manifest["instances"] for binding in instance["bindings"])
-    )
-    manifest = MANIFESTS[source]
-    listed = component_abi_pins.pins(manifest)
-    free = next(
-        (instance["name"], binding["grant"])
-        for instance in manifest["instances"]
-        for binding in instance["bindings"]
-        if "slot" not in binding
-    )
+    """A pin may leave. None may enter.
 
-    def bindings(value: dict):
-        return ((instance["name"], row) for instance in value["instances"] for row in instance["bindings"])
+    The manifests and their list are made here. A control that took them from
+    the compositions would fail when a composition loses its last pin.
+    """
+    global REFUSALS
+    frozen = {"listed": {"holder": ("first", "second")}}
 
-    def drop(value: dict) -> None:
-        row = next(row for _, row in bindings(value) if row.get("slotReason") == reason)
-        del row["slot"], row["slotReason"]
+    def manifest(*pinned: tuple[str, str], reason: str = component_abi_pins.REASON) -> dict:
+        rows = [
+            {"name": holder, "bindings": [{"grant": grant, "slot": 0, "slotReason": reason}, {"grant": "free"}]}
+            for holder, grant in pinned
+        ]
+        return {"instances": rows}
 
-    def enter(value: dict) -> None:
-        row = next(row for holder, row in bindings(value) if (holder, row["grant"]) == free)
-        row.update(slot=63, slotReason=reason)
+    first, second = ("holder", "first"), ("holder", "second")
+    for label, value, count in (
+        ("every listed pin", manifest(first, second), 2),
+        ("one pin fewer", manifest(second), 1),
+        ("no pin", manifest(), 0),
+        ("a pin with another reason", manifest(("holder", "third"), reason="bootLayout"), 0),
+    ):
+        try:
+            judged = judge_pins({"listed": value}, frozen)
+        except InventoryError as error:
+            fail(f"{label} was refused: {error}")
+        if judged != count:
+            fail(f"{label}: counted {judged} pins, not {count}")
+    for label, name, value, wanted in (
+        ("a pin in a composition with no list", "new", manifest(first), "new: holder/first"),
+        ("another grant of a listed holder", "listed", manifest(first, second, ("holder", "third")), "listed: holder/third"),
+        ("a listed grant of another holder", "listed", manifest(first, second, ("other", "first")), "listed: other/first"),
+        ("one pin in the place of another", "listed", manifest(first, ("holder", "third")), "listed: holder/third"),
+    ):
+        try:
+            judge_pins({name: value}, frozen)
+        except InventoryError as error:
+            if str(error) != f"new slot pins with reason componentAbi: {wanted}":
+                fail(f"{label} was refused for another reason: {error}")
+            REFUSALS += 1
+        else:
+            fail(f"{label} was accepted")
 
-    def swap(value: dict) -> None:
-        drop(value)
-        enter(value)
 
-    fewer = copy.deepcopy(manifest)
-    drop(fewer)
-    if len(component_abi_pins.pins(fewer)) != len(listed) - 1 or component_abi_pins.added(source, fewer):
-        fail("a composition that drops a componentAbi pin was refused")
-    pin_refused("a new composition with componentAbi pins", "zzz-new-composition", source, listed, lambda value: None)
-    pin_refused("one componentAbi pin more", source, source, {free}, enter)
-    pin_refused("one componentAbi pin in the place of another", source, source, {free}, swap)
-
-
+try:
+    ABI_PINS = judge_pins(manifests())
+except InventoryError as error:
+    fail(f"{error}. The component must find the grant by name, which needs no pin")
 pin_controls()
 
 deferred = len(COMMITTED["entries"]) - DERIVED_COUNT

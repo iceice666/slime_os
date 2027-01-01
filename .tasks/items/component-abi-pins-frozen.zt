@@ -20,22 +20,22 @@ item :: s.Item = (h.task "01a2d142-112d-7134-918b-7b491b1f5be3" "component-abi-p
     };
     requirements = {
       h.req "no-pin-enters"
-        "composition_inventory_check reads the reference fixture valid.zti and each manifest under contracts/generation-manifest/v1/compositions/. It refuses a binding with slotReason componentAbi that scripts/lib/component_abi_pins.py does not list by manifest, holder and grant."
+        "composition_inventory_check reads the reference fixture valid.zti and each manifest under contracts/generation-manifest/v1/compositions/. It refuses a binding with slotReason componentAbi that scripts/lib/component_abi_pins.py does not list by manifest, holder and grant. It refuses a composition named valid, because the list has one entry for each name."
         { "composition_inventory_check"; };
       h.req "the-list-is-what-exists"
         "The manifests hold at most 435 such pins, the number on main at 7bdcffbf1."
         { "composition_inventory_check"; };
       h.req "a-pin-may-leave"
-        "The check accepts a manifest that holds fewer pins than the list names for it."
+        "The check accepts a manifest that holds fewer pins than the list names for it, down to none."
         { "composition_inventory_check"; };
       h.req "controls-are-refused"
-        "The check refuses 12 corrupted records. Nine are corrupted inventories. Three are manifests: a new composition with such pins, a listed composition with one pin more, and a listed composition with one pin in the place of another. For each manifest it refuses exactly the pins that entered."
+        "The check refuses 13 corrupted records. Nine are corrupted inventories. Four are manifests made for the check: a pin in a composition with no list, another grant of a listed holder, a listed grant of another holder, and one pin in the place of another. For each manifest the refusal names exactly the pin that entered."
         { "composition_inventory_check"; };
     };
     acceptance = {
       h.observedWhere "composition_inventory_check" {
         h.atMost "componentAbiPins" 435;
-        h.atLeast "negativeControlsRefused" 12;
+        h.atLeast "negativeControlsRefused" 13;
       };
     };
     decisions = {
@@ -44,6 +44,11 @@ item :: s.Item = (h.task "01a2d142-112d-7134-918b-7b491b1f5be3" "component-abi-p
         "a count accepts a composition that drops one pin and adds another"
         h.agentDefault
         { "no-pin-enters"; "controls-are-refused"; };
+      h.decided "controls-use-their-own-manifests"
+        "The controls make their manifests and their list. They take nothing from a composition."
+        "a conversion removes pins from the compositions, and a control that needs one of them would fail then"
+        h.agentDefault
+        { "a-pin-may-leave"; "controls-are-refused"; };
       h.decided "the-inventory-check-owns-it"
         "scripts/check/check-composition-inventory.py applies the rule, and a new module holds the list."
         "that check already judges each composition, CI runs it on each pull request that changes code, and no bound recipe names scripts/check/contracts/slot_pin_reasons.py, so a change there would leave old evidence valid"

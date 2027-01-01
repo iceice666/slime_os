@@ -419,7 +419,7 @@ def pins(manifest: dict) -> set[tuple[str, str]]:
     }
 
 
-def added(name: str, manifest: dict) -> list[str]:
-    """The `componentAbi` pins of the manifest `name` that `FROZEN` does not list."""
-    frozen = {(holder, grant) for holder, grants in FROZEN.get(name, {}).items() for grant in grants}
-    return [f"{name}: {holder}/{grant}" for holder, grant in sorted(pins(manifest) - frozen)]
+def added(name: str, manifest: dict, frozen: dict[str, dict[str, tuple[str, ...]]] = FROZEN) -> list[str]:
+    """The `componentAbi` pins of the manifest `name` that `frozen` does not list."""
+    listed = {(holder, grant) for holder, grants in frozen.get(name, {}).items() for grant in grants}
+    return [f"{name}: {holder}/{grant}" for holder, grant in sorted(pins(manifest) - listed)]
