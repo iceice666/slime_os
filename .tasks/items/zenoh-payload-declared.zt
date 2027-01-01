@@ -1,0 +1,37 @@
+s ::= import "./schema.zt";
+h ::= import "./helpers.zt";
+
+item :: s.Item = (h.task "01a2ccbe-8e2e-7673-8d3a-872782ddef07" "zenoh-payload-declared" "zenoh-service-core"
+  "The aggregate check classifies the Zenoh payload knob as closure-declared"
+  "`check-system-image-aggregate.py` classifies `SLIME_ZENOH_PAYLOAD` in the set `PENDING_FIRST_READ`, so that the builder could read it before any build script quoted it. The builder now quotes it, so the name moves into `CLOSURE_DECLARED` and the set is deleted. `zenoh-payload-pending` stated that the set exists and held the name in it, and it did not restate that the check refuses a closure-declared name the closure builder never quotes. This item supersedes the requirement that says the set holds the payload knob and states the refusal again.")
+  with {
+    depends = { "01a2cb6e-93f0-702b-8f6f-36502f1fe753"; "01a2cb85-a635-7496-b515-084b57cd7e97"; };
+    supersedes = { "01a2cb6e-93f0-702b-8f6f-36502f1fe753/the-pending-set-holds-the-payload-knob"; };
+    owns = {
+      "scripts/check/check-system-image-aggregate.py";
+    };
+    nonGoals = {
+      h.nonGoal "A change to the builder, the knob list of `components/build-support` or `main.rs`. `zenoh-service-sized` owns them and is on main." h.agentDefault;
+      h.nonGoal "The other classes and the other controls of the aggregate check. They keep their names and their members." h.agentDefault;
+    };
+    requirements = {
+      h.req "the-three-names-are-closure-declared"
+        "`SLIME_ZENOH_HOLDERS`, `SLIME_ZENOH_ROWS` and `SLIME_ZENOH_PAYLOAD` are in `CLOSURE_DECLARED` of `check-system-image-aggregate.py`, and no other class holds them. The set `PENDING_FIRST_READ` does not exist. This restates what `zenoh-payload-pending` kept true for the two count names and adds the payload name."
+        { "system_image_closure_aggregate_check"; };
+      h.req "the-check-refuses-an-unread-or-unquoted-name"
+        "The check refuses a closure-declared name that the closure builder never quotes, and it refuses a classified name that no build script reads. With the builder of `zenoh-service-sized` on main it passes, and without it the check names `SLIME_ZENOH_PAYLOAD` as read by no build script."
+        { "system_image_closure_aggregate_check"; };
+    };
+    acceptance = {
+      h.observed "system_image_closure_aggregate_check";
+    };
+    decisions = {
+      h.decided "a-new-item-that-supersedes-the-pending-requirement"
+        "A new item owns the change and supersedes the requirement of `zenoh-payload-pending` that says the set holds the payload knob."
+        "the aggregate check grades a promise, and a grader of a promise changes only from a new item (V4). The requirement `the-pending-set-holds-the-payload-knob` states the set this change deletes, so it is superseded and not left to turn false. The route is the one the human chose for the two count knobs and for this one"
+        (h.fromHuman "Same route, a pending set" "board question 'How should the new SLIME_ZENOH_PAYLOAD knob get past the aggregate check?', answered by the human in this task")
+        { "the-three-names-are-closure-declared"; };
+    };
+  };
+
+item
