@@ -1,12 +1,23 @@
 # Slime OS
 
-Slime OS is an experimental atomic personal operating system: a Rust `no_std` userspace graph on upstream seL4, not a Linux distribution. Its purpose is to explore capability-based isolation, component-oriented system services, explicit resource authority, and generation-based deployment.
+Slime OS is an experimental atomic operating system for robots: a Rust `no_std` userspace graph on upstream seL4, not a Linux distribution. Its purpose is to explore capability-based isolation, component-oriented system services, explicit resource authority, and generation-based deployment.
 
 The current product is a QEMU-verified `aarch64-sel4-qemu-virt` image: upstream seL4 16.0.0 owns scheduling, address spaces, memory objects, capability enforcement, IPC, interrupts, and timers, while `slime-root` owns the dynamic mechanism above them — generation admission, task construction and reclamation, bounded object allocation, shared buffers, native Endpoint IPC, and fault supervision. The custom microkernel that preceded it was retired with P5; there is no Slime kernel and no Slime trap vector.
 
 The Milk-V Duo (`riscv64-sel4-milkv-duo`) has observed upstream-seL4 product-boot evidence. The named Framework 13 has a recorded removable-media CPU/product boot, not device qualification. Raspberry Pi 5 boot, physical NVMe, and daily-driver hardware remain unclaimed. See [target profiles and evidence limits](docs/architecture/targets-and-portability.md).
 
 [Subsystem architecture](docs/architecture/README.md) names current owners and limits; [component/system/image boundaries](docs/architecture/component-system-image.md) explains the spec-derived build path.
+
+## Focus
+
+The current focus is a robot operating system: Slime OS as the runtime of one robot. Its components read sensors, run controllers and planners, drive actuators, and exchange typed data with ROS 2 peers.
+
+The focus states a direction. It adds no claim about current behavior or hardware. These pages own the robot work that exists or is planned:
+
+- [ROS 2 wire compatibility](docs/plans/ros2-wire-compatibility.md) and the [RPi5 ROS 2 demo](docs/plans/rpi5-ros2-demo.md) own the ROS 2 requirements.
+- [Zenoh Profile 0 transport](docs/architecture/zenoh-transport.md) owns the transport that exists.
+- [Robot runtime outcomes](docs/architecture/runtime-authority.md#robot-runtime-outcomes) owns the `sel4-robot-runtime` plane.
+- The [directions register](docs/directions/README.md) orders exploratory entries by this focus.
 
 ## Vision
 
@@ -65,7 +76,7 @@ The build pipeline runs Zutai on the development host. Porting the compiler/runt
 
 ### Slisp: native interactive language
 
-Slisp is the resident native shell and application language. Its syntax is only
+Slisp is the resident native shell language. Its syntax is only
 S-expressions: integers, symbols, lists, lexical functions, `let`, `if`, `do`,
 `quote`, and persistent top-level `define`. The freestanding C implementation
 proves component development is not tied to Rust; it is built as an external
@@ -78,9 +89,9 @@ service contracts rather than reader punctuation or ambient POSIX state.
 
 ### Native application compilation
 
-The [native-development plan](docs/plans/native-development.md) extends Slisp from its bounded interpreter to a
-compiler that emits the exact target-qualified Slime component-image format.
-Zutai remains the only schema/configuration language; Slisp may consume generated
+The [native-development plan](docs/plans/native-development.md) adds Suyu, the application development language.
+Its compiler emits the exact target-qualified Slime component-image format.
+Zutai remains the only schema/configuration language; Suyu may consume generated
 bindings but cannot define a second cross-boundary format or grant authority.
 
 See [component and image boundaries](docs/architecture/component-system-image.md).
@@ -105,7 +116,7 @@ Atomicity and agentic operation reinforce each other: agent memory and authority
 
 ## Differentiating directions
 
-Exploratory directions are registered in [`docs/directions/`](docs/directions/README.md). They are not committed work: promotion requires a canonical work item with an observable exit condition and design context in the owning [`docs/plans/`](docs/plans/README.md) page.
+Exploratory directions are registered in [`docs/directions/`](docs/directions/README.md). The register orders them by the robot focus. They are not committed work: promotion requires a canonical work item with an observable exit condition and design context in the owning [`docs/plans/`](docs/plans/README.md) page.
 
 ## Plan and work items
 

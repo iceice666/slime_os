@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Route | lifecycle |
+| Route | runtime |
 | Depends on | general SharedBuffer quotas move to Core C7 |
 | Enables | declarative whole-machine resource allocation; bounded spawn authority; restart-storm bounding for [entry 8](08-declarative-supervision.md) |
 
@@ -57,6 +57,7 @@ could exhaust task slots" from the manifest.
   first-come allocation, or does the builder require hard conservation?
 - Account hierarchy versus the supervision tree: same shape, or may a
   component hold accounts from multiple parents?
+
 ## References
 
 - [Genode Foundations](https://genode.org/documentation/genode-foundations/)

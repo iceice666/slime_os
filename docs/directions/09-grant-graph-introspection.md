@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Route | authority |
+| Route | safety |
 | Depends on | provenance follow-up to M5.1 for the runtime half |
 | Enables | [entry 1](01-authority-diff-gate.md), [entry 27](27-policy-carrying-generations.md); audit queries for [entry 18](18-network-authority.md) and [Authority A3](../plans/authority-and-trust.md#accelerator-compute-authority) |
 

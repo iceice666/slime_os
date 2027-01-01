@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Route | sync |
+| Route | deployment |
 | Depends on | Zutai evaluation in the build pipeline (host-side is acceptable) |
 | Enables | [entry 29](29-schema-state-merge.md) (merge is migration's multi-machine generalization) |
 
