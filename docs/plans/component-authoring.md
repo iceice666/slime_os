@@ -2,7 +2,7 @@
 
 This plan owns the design that gives a component author named ports and typed protocols in place of capability slots.
 It also owns the scope of the first Suyu release. Nothing here is implemented, and no work item exists yet. The counts
-are from commit `84b1f7961` on 2027-01-01. Measure again before you write a work item from this page.
+are from commit `52611ed84` on 2027-01-01. Measure again before you write a work item from this page.
 
 ## Conclusion
 
@@ -173,26 +173,30 @@ The proposed component spec declares one port. This is a sketch and not a schema
 
 ```zt
 ports = {
-  { name = "samples"; role = "client"; interface = "ZenohHolder"; optional = false; };
+  { name = "zenoh"; role = "client"; interface = "ZenohHolder"; optional = false; };
 };
 ```
+
+The interface has two endpoints, `control` and `provision`. For the instance `alpha`, the connection expands to the grants
+`alpha-zenoh-control` and `alpha-zenoh-provision`, which exist today. This spec is the form after step 5. In step 2 no port
+record exists, and the source resolves `port:zenoh-control` and `port:zenoh-provision`.
 
 The proposed Rust source names the port. The runtime chooses the addresses, so the call is safe:
 
 ```rust
-let samples = ports::samples().attach()?;
-let samples = samples.publish(row, sequence, &payload)?;
-samples.finish()?;
+let session = ports::zenoh().attach()?;
+let session = session.publish(row, sequence, &payload)?;
+session.finish()?;
 ```
 
 `publish` and `finish` consume the session value. A call after `finish` does not compile. Rust still permits the author
-to drop `samples` without `finish`, and the service then reclaims the session as it does today.
+to drop `session` without `finish`, and the service then reclaims the session as it does today.
 
 The proposed system spec connects the port:
 
 ```zt
 connections = {
-  { client = "alpha"; port = "samples"; server = "zenoh-service"; serves = "holders"; };
+  { client = "alpha"; port = "zenoh"; server = "zenoh-service"; serves = "holders"; };
 };
 ```
 

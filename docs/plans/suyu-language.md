@@ -42,13 +42,13 @@ const openLimit : Duration = 12 s;
 const spacing : Duration = 50 ms;
 
 component {
-  port samples : client ZenohHolder;
+  port zenoh : client ZenohHolder;
   clock : Clock;
 }
 
 main {
   let openBy = clock.now() + openLimit;
-  with session = samples.attach() {
+  with session = zenoh.attach() {
     if session.rows() != 1 { fail "rows"; }
     for sequence in 0..4 {
       publishWhenOpen(&session, clock, openBy, sequence)?;
@@ -416,9 +416,9 @@ form is `firstOr[Angle](items, other)`.
 Both forms test one pattern, as in Rust:
 
 ```suyu
-if let #some byte = output.pop() { uart.data.write(U32.from(byte)); }
+if let #some target = pending.pop() { knee.advance(target); }
 
-let #some byte = output.pop() else { break; };
+let #some target = pending.pop() else { break; };
 ```
 
 The `else` block of a `let` must leave the surrounding block. If a case that the pattern does not name has a linear payload,
@@ -839,7 +839,7 @@ authority value, so the same list shows who can allocate.
 A parameter has the type that the `component` block uses:
 
 ```suyu
-fn transmit(uart : Device[Uart], output : inout Ring) { ... }
+fn waitUntil(timer : Timer, due : Instant) { ... }
 fn request(files : client Files, name : view Text) -> Bytes[64] ! #notFound { ... }
 ```
 
@@ -1050,9 +1050,8 @@ A justification exists during one build. The compiler does not write it to a fil
 - The link uses objects and no bitcode. The pinned clang has LLVM 21, and the pinned Rust compiler has LLVM 22.
 - The output uses the same target, flags, start code and linker script as `scripts/build/build-c-component.py`.
 
-A probe on 2027-01-01 tested this path by hand. The existing builder linked a `.ll` file with a checked addition into an
-AArch64 component ELF. Two runs gave identical bytes. Nobody booted that ELF. The RV64 and x86-64 links were not tested,
-because the host had no seL4 prefix for them.
+That builder passes each source file to clang, and clang accepts a `.ll` file. Increment L1 must show this path on each seL4
+architecture.
 
 ### Runtime
 
