@@ -65,7 +65,7 @@ The build pipeline runs Zutai on the development host. Porting the compiler/runt
 
 ### Slisp: native interactive language
 
-Slisp is the resident native shell and application language. Its syntax is only
+Slisp is the resident native shell language. Its syntax is only
 S-expressions: integers, symbols, lists, lexical functions, `let`, `if`, `do`,
 `quote`, and persistent top-level `define`. The freestanding C implementation
 proves component development is not tied to Rust; it is built as an external
@@ -78,9 +78,9 @@ service contracts rather than reader punctuation or ambient POSIX state.
 
 ### Native application compilation
 
-The [native-development plan](docs/plans/native-development.md) extends Slisp from its bounded interpreter to a
-compiler that emits the exact target-qualified Slime component-image format.
-Zutai remains the only schema/configuration language; Slisp may consume generated
+The [native-development plan](docs/plans/native-development.md) adds Suyu, the application development language.
+Its compiler emits the exact target-qualified Slime component-image format.
+Zutai remains the only schema/configuration language; Suyu may consume generated
 bindings but cannot define a second cross-boundary format or grant authority.
 
 See [component and image boundaries](docs/architecture/component-system-image.md).
