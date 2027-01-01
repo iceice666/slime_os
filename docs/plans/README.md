@@ -27,6 +27,9 @@ Delivery chronology and historical verification results do not belong in a plan.
 - [Out-of-tree components](out-of-tree-components.md) — which components and compositions leave this
   repository, what blocks the move, and the order of work.
 
+- [Component authoring and communication](component-authoring.md) — named ports, one session
+  contract, three communication paths, and the scope of the first Suyu release.
+
 ## Extracted requirements
 
 - [Memory capacity](memory-capacity.md) — target-bound multi-holder capacity
