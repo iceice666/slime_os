@@ -5,6 +5,7 @@ item :: s.Item = (h.task "01a2ccbe-8e2e-7673-8d3a-872782ddef07" "zenoh-payload-d
   "The aggregate check classifies the Zenoh payload knob as closure-declared"
   "`check-system-image-aggregate.py` classifies `SLIME_ZENOH_PAYLOAD` in the set `PENDING_FIRST_READ`, so that the builder could read it before any build script quoted it. The builder now quotes it, so the name moves into `CLOSURE_DECLARED` and the set is deleted. `zenoh-payload-pending` stated that the set exists and held the name in it, and it did not restate that the check refuses a closure-declared name the closure builder never quotes. This item supersedes the requirement that says the set holds the payload knob and states the refusal again.")
   with {
+    intent = #active;
     depends = { "01a2cb6e-93f0-702b-8f6f-36502f1fe753"; "01a2cb85-a635-7496-b515-084b57cd7e97"; };
     supersedes = { "01a2cb6e-93f0-702b-8f6f-36502f1fe753/the-pending-set-holds-the-payload-knob"; };
     owns = {
