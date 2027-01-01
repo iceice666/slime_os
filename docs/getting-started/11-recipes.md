@@ -37,7 +37,8 @@ green.
 1. Edit `contracts/system-spec/v1/systems/<plane>.zti` — never the manifest
    under `generation-manifest/`. Add the grant (source, target, kind, rights,
    transferable) and no `slotPins` entry: the component finds the slot by name
-   at run time. The check refuses a new pin with reason `componentAbi`.
+   at run time. `just composition_inventory_check` refuses a new pin with
+   reason `componentAbi`.
 2. `python3 scripts/generate/generate-generation-from-spec.py`, then
    `just system_spec_check`.
 3. Add the kind to `provides`/`requires` in the component spec if it is new
