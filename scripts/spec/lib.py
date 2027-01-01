@@ -76,6 +76,7 @@ PRODUCT_ROOTS = ("components", "slime-root", "contracts", "boot-contracts")
 CLOSURE_DIGEST_PREFIX = "slime-spec-closure-digest-v1\n"
 SCRIPT_TOKEN = re.compile(r"(?<![\w/.-])scripts/[\w./-]+\.(?:py|sh)\b")
 IMAGE_CLOSURE = re.compile(r'^CLOSURE\s*=\s*"([a-z][a-z0-9-]*)"', re.M)
+MISSING_IMAGE = "missing"
 
 
 class SpecError(SystemExit):
@@ -457,7 +458,13 @@ def expand(globs: list[str]) -> list[str]:
 
 
 class ImageResolver:
-    """Derivation ids of system-image closures, sharing one resolution cache."""
+    """Derivation ids of system-image closures, sharing one resolution cache.
+
+    A name whose closure source does not exist resolves to `MISSING_IMAGE`: an
+    exam lands before the composition it names, and that must not stop the
+    other targets that import it. A source that exists and does not resolve
+    still raises.
+    """
 
     def __init__(self) -> None:
         self._cache = None
@@ -468,8 +475,13 @@ class ImageResolver:
             library = str(ROOT / "scripts" / "lib")
             if library not in sys.path:
                 sys.path.insert(0, library)
-            from system_image_closure import ResolutionCache, resolve_source  # noqa: PLC0415
+            from system_image_closure import ResolutionCache, resolve_source, source_path  # noqa: PLC0415
 
+            source = source_path(name)
+            if not source.is_file():
+                deleted = _head_blob(str(source.relative_to(ROOT))) is not None
+                self._ids[name] = (MISSING_IMAGE, deleted)
+                return self._ids[name]
             if self._cache is None:
                 self._cache = ResolutionCache()
             materialized = resolve_source(name, cache=self._cache)
@@ -505,8 +517,8 @@ class Closure:
 
 def resolve(target: str, recipes: Recipes, images: ImageResolver | None = None) -> Closure:
     """digest = recipe definitions + grader set + declared inputs + image
-    derivations + toolchain pins; a target with neither images nor inputs
-    falls back to the whole product tree (coarse)."""
+    derivations + toolchain pins; a target with neither resolved images nor
+    inputs falls back to the whole product tree (coarse)."""
     names = recipes.closure(target)
     scripts = lib_imports(recipes.scripts(names))
     grader = {p: blob(p) for p in scripts | set(GRADER)}
@@ -518,7 +530,8 @@ def resolve(target: str, recipes: Recipes, images: ImageResolver | None = None) 
         identity, is_dirty = resolver.identity(name)
         image_ids[name] = identity
         dirty = dirty or is_dirty
-    product = {} if image_ids or inputs else {root: tree(root) for root in PRODUCT_ROOTS if (ROOT / root).is_dir()}
+    resolved = any(identity != MISSING_IMAGE for identity in image_ids.values())
+    product = {} if resolved or inputs else {root: tree(root) for root in PRODUCT_ROOTS if (ROOT / root).is_dir()}
     dirty = dirty or any(t.endswith("+dirty") for t in product.values())
     dirty = dirty or any(b != _head_blob(p) for p, b in inputs.items())
     return Closure(
