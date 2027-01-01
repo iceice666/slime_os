@@ -87,13 +87,22 @@ pub(super) fn serve_instance_graph(
     if let Some(ceiling) = declared_ceiling {
         crate::diagnostic_println!("SLIME_GRAPH arrival-ceiling={}", ceiling);
     }
-    let required = (0..generation.instance_count())
-        .filter(|index| {
-            generation.instance(*index).is_ok_and(|instance| {
-                instance.autostart && instance.health == InstanceHealth::Required
-            })
-        })
-        .count();
+    let instance_services = generation
+        .instance_services()
+        .map_err(|error| stop!("SLIME_GRAPH FAIL service authority error={error:?}"))?;
+    // Decoded once: the declaration is immutable while this graph runs, and the
+    // accounting below consults it on every request.
+    let mut required_instances = [false; generation::MAX_ADMITTED_INSTANCES];
+    for (index, required) in required_instances
+        .iter_mut()
+        .enumerate()
+        .take(generation.instance_count())
+    {
+        *required = generation.instance(index).is_ok_and(|instance| {
+            instance.autostart && instance.health == InstanceHealth::Required
+        });
+    }
+    let required = required_instances.iter().filter(|row| **row).count();
     let mut completed_required = [false; generation::MAX_ADMITTED_INSTANCES];
     // Resident instances never complete, so a graph holding a live resident
     // required instance certifies once every bounded required instance has
@@ -107,12 +116,7 @@ pub(super) fn serve_instance_graph(
         *resident = crate::generation::instance_lifetime(generation, index) == Lifetime::Resident;
     }
     let resident_required = (0..generation.instance_count())
-        .filter(|index| {
-            resident_instances[*index]
-                && generation.instance(*index).is_ok_and(|instance| {
-                    instance.autostart && instance.health == InstanceHealth::Required
-                })
-        })
+        .filter(|index| resident_instances[*index] && required_instances[*index])
         .count();
     let mut resident_certified = false;
     // The last thing rendered before the loop blocks in `seL4_Recv`. Without
@@ -129,55 +133,57 @@ pub(super) fn serve_instance_graph(
         });
     }
     while iteration_limit.is_none_or(|limit| iterations < limit) {
-        for id in retirements.tasks().into_iter().flatten() {
-            retirements.retry(id, |phase| match phase {
-                supervision::RetirementPhase::Suspend => {
-                    tasks.get(id).is_some_and(|task| task.suspend().is_ok())
-                }
-                supervision::RetirementPhase::Io => {
-                    match io_resource::reclaim_driver(
-                        io_service,
-                        io_authority,
-                        allocator,
-                        tasks,
-                        id,
-                    ) {
-                        Ok(()) => true,
-                        Err(error) => {
-                            crate::diagnostic_println!(
-                                "SLIME_IO reclaim pending task={} error={error:?}",
-                                id.0
-                            );
+        if !retirements.is_empty() {
+            for id in retirements.tasks().into_iter().flatten() {
+                retirements.retry(id, |phase| match phase {
+                    supervision::RetirementPhase::Suspend => {
+                        tasks.get(id).is_some_and(|task| task.suspend().is_ok())
+                    }
+                    supervision::RetirementPhase::Io => {
+                        match io_resource::reclaim_driver(
+                            io_service,
+                            io_authority,
+                            allocator,
+                            tasks,
+                            id,
+                        ) {
+                            Ok(()) => true,
+                            Err(error) => {
+                                crate::diagnostic_println!(
+                                    "SLIME_IO reclaim pending task={} error={error:?}",
+                                    id.0
+                                );
+                                false
+                            }
+                        }
+                    }
+                    supervision::RetirementPhase::Buffers => tasks
+                        .get(id)
+                        .map(|task| VSpaceCap(task.vspace.vspace.bits() as usize))
+                        .is_some_and(|vspace| reclaim_dead_task(buffers, allocator, id, vspace)),
+                    supervision::RetirementPhase::Arena => {
+                        // Released on every attempt, while the task's CNode
+                        // exists. The root serves requests between two attempts,
+                        // and an export may name the task until this phase
+                        // removes it.
+                        release_task_exports(allocator, tasks, id);
+                        if reclaim_task_objects(
+                            generation,
+                            launched,
+                            tasks,
+                            allocator,
+                            adaptive.as_deref_mut(),
+                            &mut reclaimed_slots,
+                            id,
+                        ) {
+                            windows.release(id);
+                            true
+                        } else {
                             false
                         }
                     }
-                }
-                supervision::RetirementPhase::Buffers => tasks
-                    .get(id)
-                    .map(|task| VSpaceCap(task.vspace.vspace.bits() as usize))
-                    .is_some_and(|vspace| reclaim_dead_task(buffers, allocator, id, vspace)),
-                supervision::RetirementPhase::Arena => {
-                    // Released on every attempt, while the task's CNode
-                    // exists. The root serves requests between two attempts,
-                    // and an export may name the task until this phase
-                    // removes it.
-                    release_task_exports(allocator, tasks, id);
-                    if reclaim_task_objects(
-                        generation,
-                        launched,
-                        tasks,
-                        allocator,
-                        adaptive.as_deref_mut(),
-                        &mut reclaimed_slots,
-                        id,
-                    ) {
-                        windows.release(id);
-                        true
-                    } else {
-                        false
-                    }
-                }
-            });
+                });
+            }
         }
         if !retirements.is_empty() || cleanup_timer_armed {
             let now = timer_adapter
@@ -203,7 +209,7 @@ pub(super) fn serve_instance_graph(
             && !resident_certified
             && retirements.is_empty()
             && let (live_required, completed) =
-                required_accounting(generation, tasks, &completed_required)
+                required_accounting(&required_instances, tasks, &completed_required)
             && live_required == resident_required
             && completed + resident_required == required
         {
@@ -452,10 +458,7 @@ pub(super) fn serve_instance_graph(
             ipc::reply(Response::error(IpcError::InvalidLength));
             continue;
         }
-        let authorized = generation
-            .instance_has_service(instance, required_service)
-            .unwrap_or(false);
-        if !authorized {
+        if !instance_services.allows(instance, required_service) {
             crate::diagnostic_println!(
                 "SLIME_GRAPH service refused task={} label={} class=undeclared",
                 id.0,
@@ -1784,7 +1787,7 @@ pub(super) fn serve_instance_graph(
         }
         if required != 0 && retirements.is_empty() {
             let (live_required, completed) =
-                required_accounting(generation, tasks, &completed_required);
+                required_accounting(&required_instances, tasks, &completed_required);
             if live_required + completed == required && (!healthy_emitted || live_required == 0) {
                 #[cfg(slime_boot_selector)]
                 if !healthy_emitted && boot_runtime.running_pending() {
@@ -1996,18 +1999,16 @@ use boot_contracts::instance_lifetime::Lifetime;
 
 /// `(live, completed)` over the autostart required instances.
 fn required_accounting(
-    generation: &boot_contracts::generation::Generation<'_>,
+    required_instances: &[bool],
     tasks: &TaskTable<MAX_TASKS>,
     completed_required: &[bool],
 ) -> (usize, usize) {
     let (mut live, mut completed) = (0, 0);
-    for index in 0..generation.instance_count() {
-        let Ok(instance) = generation.instance(index) else {
-            continue;
-        };
-        if !instance.autostart || instance.health != InstanceHealth::Required {
-            continue;
-        }
+    for (index, _) in required_instances
+        .iter()
+        .enumerate()
+        .filter(|(_, required)| **required)
+    {
         if completed_required.get(index).copied().unwrap_or(false) {
             completed += 1;
         } else if tasks.tasks().any(|task| task.instance == Some(index)) {

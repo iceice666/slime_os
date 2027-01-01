@@ -183,9 +183,15 @@ impl<'a> NetworkApplications<'a> {
         self.bytes.get(offset..offset + ENTRY_BYTES)
     }
     pub fn by_holder(&self, holder: &[u8; 32]) -> Option<Application<'a>> {
+        // Match the identity before decoding: this runs for every operation a
+        // client submits, and only the matching row is needed.
         (0..self.application_count)
-            .filter_map(|index| self.application(index))
-            .find(|entry| entry.holder_identity == *holder)
+            .find(|index| {
+                self.entry_bytes(*index).is_some_and(|bytes| {
+                    bytes[OFF_ENTRY_HOLDER_IDENTITY..OFF_ENTRY_HOLDER_IDENTITY_END] == *holder
+                })
+            })
+            .and_then(|index| self.application(index))
     }
 }
 

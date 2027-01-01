@@ -41,6 +41,8 @@ pub mod device_status {
 }
 
 pub const DESC_F_NEXT: u16 = 1;
+/// Used-ring flag: the device is already polling and wants no notification.
+pub const USED_F_NO_NOTIFY: u16 = 1;
 pub const DESC_F_WRITE: u16 = 2;
 pub const DESCRIPTOR_BYTES: usize = 16;
 
