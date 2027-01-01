@@ -1,0 +1,104 @@
+s ::= import "./schema.zt";
+h ::= import "./helpers.zt";
+
+item :: s.Item = (h.task "01a2d094-4c35-708b-86da-1553a15dbfa4" "port-names" "planes-mechanism"
+  "A component names its own ports, and the root resolves each one for the calling instance"
+  "RESOLVE_BINDING maps a grant name to a slot, and a grant name is unique in a generation. A component that asks for alpha-zenoh-control runs only as the instance alpha. A second instance of the same image needs another binary or pinned slots.")
+  with {
+    owns = {
+      "slime-root/src/ipc.rs";
+      "components/testkit/port-probe/**";
+      "components/testkit/port-witness/**";
+      "components/applications/zenoh-holder-publisher/src/main.rs";
+      "contracts/component-spec/v1/components/port-probe.zti";
+      "contracts/component-spec/v1/components/port-witness.zti";
+      "contracts/system-spec/v1/systems/sel4-port-names.zti";
+      "contracts/generation-manifest/v1/compositions/sel4-port-names.zti";
+      "contracts/system-image-closure/v3/closures/sel4-port-names.zti";
+      "contracts/composition-inventory/v1/inventory.zti";
+      "Cargo.toml";
+      "Cargo.lock";
+    };
+    nonGoals = {
+      h.nonGoal "A port of a server that has many clients. Each of its grants starts with the name of the client, so the server asks for its grants by their complete names." (h.fromHuman "用命名規則 (Recommended)" "Claude Code session cfe8ae5b-fa0b-40cc-9a31-92dc45eb2bd4, 2027-01-01, choosing the naming rule over a port table in the boot format");
+      h.nonGoal "A port declaration in a component spec, a connection in a system spec, and a check that a port is connected. The component authoring plan gives them to later items." h.agentDefault;
+      h.nonGoal "A change to a boot format, to a generated binding, or to the other names that RESOLVE_BINDING accepts." h.agentDefault;
+      h.nonGoal "An observation of the name that zenoh-holder-publisher asks for. Its exam shows that the publisher still works, not how it finds its endpoints." h.agentDefault;
+      h.nonGoal "An observation of the text of a refused name. The root prints the instance and the length of the name, and no two names that one probe asks for have one length." h.agentDefault;
+      h.nonGoal "An observation that port-probe uses the slots that its lookups returned, that it takes no name from a build script, an imported constant or a computation, or that port-witness names the endpoint it received on. Each reports its own, and the root prints nothing for a name it resolves. A review of the implementation reads both sources." h.agentDefault;
+      h.nonGoal "An observation of a name longer than the 64 bytes that the root accepts. The root refuses it before the lookup and prints nothing." h.agentDefault;
+      h.nonGoal "The update of docs/architecture/, docs/syscall-abi.md, docs/getting-started/10-component-runtime.md and docs/reference/just-targets.md. The devloop judge gives docs/ the process class, so a documentation PR after the implementation carries them." h.agentDefault;
+    };
+    invariants = {
+      h.invariant "a-port-adds-no-authority"
+        "The root searches only the bindings of the instance that it authenticated. A port returns a slot that the instance already holds."
+        h.agentDefault;
+      h.invariant "a-port-is-the-whole-remainder"
+        "A port names a grant only when the grant is the instance name, one hyphen and the port, with nothing left over. An empty port names nothing."
+        h.agentDefault;
+    };
+    requirements = {
+      h.req "one-image-two-instances"
+        "The sel4-port-names manifest runs init, port-probe as left and as right, and port-witness as witness. Left and witness share left-echo and left-reply. Right and witness share left-standby, right-aux, right-echo and right-reply. No binding of a grant pins a slot. The root stages the same instances, images and binding counts."
+        { "sel4_port_names_check"; };
+      h.req "the-probe-names-ports-alone"
+        "The src directory of port-probe holds one file, main.rs. Its text holds no word mod, no word that starts with include or concat, and no escape but the newline. Nine string literals start with a word and a colon: port:echo, port:reply, port:aux, port:standby, port:left-echo, port:ec, port:echo-two, port:-reply and port:. The text, comments included, holds no other name of a grant of this composition, and no string literal equal to an instance name."
+        { "sel4_port_names_check"; };
+      h.req "a-port-reaches-its-own-grant"
+        "In one boot, left reports port:echo at slot 0 and port:reply at slot 1, and right reports them at slots 2 and 3. These are the slots of each instance's own grants. The witness reports echo on left-echo, then echo on right-echo, then aux on right-aux, then that it is complete. No other line starts with [port-witness], and each probe prints one line that starts with [port-probe]."
+        { "sel4_port_names_check"; };
+      h.req "no-other-name-resolves"
+        "For left and for right, the root refuses port:standby, port:left-echo, port:ec, port:echo-two, port:-reply and port: once each. It refuses port:aux once for left and port:echo once for the witness. It reports no other refusal, and right reports that port:aux resolved."
+        { "sel4_port_names_check"; };
+      h.req "the-graph-ends-healthy"
+        "The root prints one terminal line: the manifest's generation, four instances required and completed, none live and none failed. No component exits with an error or faults, no probe or witness reports a failure, and the kernel reports no invalid invocation."
+        { "sel4_port_names_check"; };
+      h.req "controls-are-refused"
+        "sel4_port_names_check counts 25 facts as cases. It refuses 121 corrupted manifests, probe sources and transcripts, each for the rule that its label names."
+        { "sel4_port_names_check"; };
+      h.req "publisher-exam-unchanged"
+        "zenoh_service_booted_check, which boots zenoh-holder-publisher as the instance alpha, passes."
+        { "zenoh_service_booted_check"; };
+    };
+    acceptance = {
+      h.observedWhere "sel4_port_names_check" {
+        h.count "casesObserved" 25;
+        h.count "negativeControlsRefused" 121;
+      };
+      h.observed "zenoh_service_booted_check";
+    };
+    decisions = {
+      h.decided "naming-rule"
+        "The root resolves port:X for the instance I to the grant I-X among the bindings of I."
+        "240 of the 406 endpoint grants in the system specs at 84b1f7961 already start with the name of one of their holders, and the rule changes no boot format"
+        (h.fromHuman "用命名規則 (Recommended)" "Claude Code session cfe8ae5b-fa0b-40cc-9a31-92dc45eb2bd4, 2027-01-01, choosing the naming rule over a port table in the boot format")
+        { "a-port-reaches-its-own-grant"; "no-other-name-resolves"; };
+      h.decided "the-witness-names-the-sender"
+        "The witness reports the endpoint that each message arrived on, by its complete grant name. It answers each probe with the name of that probe's instance."
+        "both probes run one image, so a probe cannot say which instance it is, and its own line proves nothing about the root"
+        h.agentDefault
+        { "one-image-two-instances"; "a-port-reaches-its-own-grant"; };
+      h.decided "slots-differ"
+        "Right holds two grants that sort before right-echo, so each shared port has one slot in left and another in right. The composition pins no slot."
+        "a lookup that answers one instance with the slot of the other then reaches the wrong endpoint"
+        h.agentDefault
+        { "one-image-two-instances"; "a-port-reaches-its-own-grant"; };
+      h.decided "a-grant-named-for-left-that-right-holds"
+        "The composition names one grant left-standby and gives it to right and the witness."
+        "a lookup that leaves the bindings of the caller resolves port:standby for left, and no other name in the exam shows that"
+        h.agentDefault
+        { "one-image-two-instances"; "no-other-name-resolves"; };
+      h.decided "one-new-checker"
+        "scripts/check/check-sel4-port-names.py judges the resolution of ports, bound by the new target sel4_port_names_check. It saves and replays its records."
+        "a port is a new name space of the root, and no target that an item binds judges name resolution"
+        h.agentDefault
+        { "controls-are-refused"; };
+      h.decided "one-product-component-moves"
+        "zenoh-holder-publisher asks for port:zenoh-control and port:zenoh-provision in place of two grant names that start with alpha."
+        "one landed component uses the rule from the start, and the other components move in later items"
+        h.agentDefault
+        { "publisher-exam-unchanged"; };
+    };
+  };
+
+item

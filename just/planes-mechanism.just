@@ -206,6 +206,12 @@ io_block_check: sel4_pin_check
 sel4_channel_check: sel4_pin_check
     python3 scripts/check/check-sel4-channel-plane.py
 
+# Two instances of one image resolve their own grants through the same port
+# names, and a port of the other instance is refused. Explicit, never part of `all`.
+[group('planes / mechanism')]
+sel4_port_names_check: sel4_pin_check
+    python3 scripts/check/check-sel4-port-names.py
+
 [group('planes / mechanism')]
 sel4_loan_check: sel4_pin_check
     python3 scripts/check/check-sel4-loan-plane.py
