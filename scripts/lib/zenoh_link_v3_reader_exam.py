@@ -63,9 +63,9 @@ HEAP_CASES = (
 
 FACTS: tuple[facts.Fact, ...] = (
     ("link-alias", MAIN,
-     r"^pub type Link<'a, 'b> = LinkOf<Stream<Wire<'a, 'b>>, (?:514, 2, 5, 129, PAYLOAD|2048, 2, 5, 129, 0), 8, 4>;$",
+     r"^pub type Link<'a, 'b> = LinkOf<Stream<Wire<'a, 'b>>, (?:514, 2, 5, 129, PAYLOAD|2048, 2, 5, 129, 0|BATCH, ALIASES, SUBSCRIBERS, 129, 0), 8, 4>;$",
      "pub type Link<'a, 'b> = LinkOf<Stream<Wire<'a, 'b>>, 514, 2, 5, 129, PAYLOAD, 8, 4>;"),
-    ("service-config", MAIN, r"^use slime_components::zenoh_link_limits_v3::(?:SERVICE|\{LinkLimits, service\});$",
+    ("service-config", MAIN, r"^use slime_components::zenoh_link_limits_v3::(?:SERVICE|\{LinkLimits, service\}|\{\s*DEFAULT_FIGURES, LinkFigures, LinkLimits, service_with,?\s*\});$",
      "use slime_components::zenoh_link_limits_v3::SERVICE;"),
     ("service-params", MAIN, r"^\s*let params = SERVICE\.params\(\);$", "    let params = SERVICE.params();"),
     ("reader-module", LIB, r"^pub mod zenoh_link_limits_v3;$", "pub mod zenoh_link_limits_v3;"),
@@ -107,7 +107,7 @@ def check_facts() -> int:
 def heap_link(text: str | None = None) -> bool:
     """Whether `main.rs` holds the heap `Link` alias and not the fixed one."""
     body = read_file(MAIN) if text is None else text
-    return stack_exam.HEAP_LINK_ALIAS in body and stack_exam.LINK_ALIAS not in body
+    return (stack_exam.HEAP_LINK_ALIAS in body or stack_exam.FIGURES_LINK_ALIAS in body) and stack_exam.LINK_ALIAS not in body
 
 
 def service_cases(text: str | None = None) -> tuple:

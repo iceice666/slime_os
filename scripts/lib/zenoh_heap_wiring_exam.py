@@ -27,7 +27,7 @@ LIMITS = "components/lib/src/zenoh_link_limits_v3.rs"
 ITEM = ROOT / ".tasks" / "items" / "zenoh-service-heap-wiring.zt"
 
 FACTS: tuple[facts.Fact, ...] = (
-    ("heap-link", MAIN, r"^pub type Link<'a, 'b> = LinkOf<Stream<Wire<'a, 'b>>, 2048, 2, 5, 129, 0, 8, 4>;$",
+    ("heap-link", MAIN, r"^pub type Link<'a, 'b> = LinkOf<Stream<Wire<'a, 'b>>, (?:2048, 2, 5|BATCH, ALIASES, SUBSCRIBERS), 129, 0, 8, 4>;$",
      "pub type Link<'a, 'b> = LinkOf<Stream<Wire<'a, 'b>>, 2048, 2, 5, 129, 0, 8, 4>;"),
     ("built-for-8176", MAIN, r'^pub const PAYLOAD: usize = (?:8176|count\(option_env!\("SLIME_ZENOH_PAYLOAD"\), 8176\));$',
      "pub const PAYLOAD: usize = 8176;"),
