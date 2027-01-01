@@ -96,7 +96,10 @@ LINK_ALIAS = "pub type Link<'a, 'b> = LinkOf<Stream<Wire<'a, 'b>>, 514, 2, 5, 12
 # notice. The exam reads which from `main.rs`, so it holds before and after the wiring changes the link, and the link line
 # the Rust test prints follows it.
 HEAP_LINK_ALIAS = "pub type Link<'a, 'b> = LinkOf<Stream<Wire<'a, 'b>>, 2048, 2, 5, 129, 0, 8, 4>;"
-LINK_ALIASES = (LINK_ALIAS, HEAP_LINK_ALIAS)
+# The same heap link with its parameters named, as `main.rs` reads them from the manifest's link figures. Their values are the defaults
+# in the built component, which are the parameters of `HEAP_LINK_ALIAS`.
+FIGURES_LINK_ALIAS = "pub type Link<'a, 'b> = LinkOf<Stream<Wire<'a, 'b>>, BATCH, ALIASES, SUBSCRIBERS, 129, 0, 8, 4>;"
+LINK_ALIASES = (LINK_ALIAS, HEAP_LINK_ALIAS, FIGURES_LINK_ALIAS)
 FRAME_ARRAYS = (
     "let mut record = [0u8; limits_wire::RECORD_LEN];",
     "let mut object = [0u8; TABLE_BYTES];",
@@ -135,7 +138,7 @@ def configs(text: str | None = None) -> tuple[tuple[str, int, int, int, int], ..
 def link_alias(text: str | None = None) -> str:
     """The `Link` alias the component holds: the fixed one unless `main.rs` holds only the heap one."""
     body = _read(MAIN, text)
-    if LINK_ALIAS not in body and HEAP_LINK_ALIAS in body:
+    if LINK_ALIAS not in body and (HEAP_LINK_ALIAS in body or FIGURES_LINK_ALIAS in body):
         return HEAP_LINK_ALIAS
     return LINK_ALIAS
 
@@ -447,7 +450,7 @@ def base_main(text: str | None = None) -> str:
     body = re.sub(r"^((?:pub )?const PAYLOAD: usize = )\d+;$", r"\g<1>12;", body, flags=re.M)
     # The controls change the literal, so the form that reads the manifest's count is the literal of its default.
     body = re.sub(r'^((?:pub )?const (?:HOLDERS|ROWS): usize = )count\(option_env!\("[A-Z_]+"\), (\d+)\);$', r"\g<1>\2;", body, flags=re.M)
-    body = body.replace(HEAP_LINK_ALIAS, LINK_ALIAS)
+    body = body.replace(FIGURES_LINK_ALIAS, HEAP_LINK_ALIAS).replace(HEAP_LINK_ALIAS, LINK_ALIAS)
     if ARENA_ARRAY not in body:
         body = body.replace(ARENA_STATIC, "")
         body = re.sub(r"^(\s*)(let mut page = )", lambda m: f"{m.group(1)}{ARENA_ARRAY}\n{m.group(1)}{m.group(2)}", body, count=1, flags=re.M)

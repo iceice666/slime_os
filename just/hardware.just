@@ -845,6 +845,15 @@ zenoh_service_sample_bound_check:
 zenoh_service_payload_check:
     python3 scripts/check/check-zenoh-profile0.py --slice payload
 
+# Judges that the link figures of the Zenoh service come from the generation's manifest. The judge reads the declarations of the
+# builder, the knob list of build-support, main.rs, the link configuration of zenoh_link_limits_v3.rs and both schemas, and runs the
+# builder function on synthetic manifests: it exports the four figures of a declared record, exports none for a service that declares
+# no record, and refuses a figure that is not a positive integer. A Rust test of the library prints the link the service builds for
+# three sets of figures. The expectation is scripts/lib/zenoh_figures_exam.py. The recipe fails until the implementation lands.
+[group('hardware')]
+zenoh_service_figures_check:
+    python3 scripts/check/check-zenoh-profile0.py --slice figures
+
 # Judges the Zenoh service core over a link. The core queues a declaration or a publication through the
 # link's single send slot and delivers to its rings after the slot flushed. The judge reads what the Rust
 # test prints. The expectation is scripts/lib/zenoh_service_link_exam.py. The subscribers, links and

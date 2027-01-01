@@ -210,6 +210,7 @@ import zenoh_liveliness_exam
 import zenoh_link_v3_limits_exam
 import zenoh_counts_exam
 import zenoh_payload_exam
+import zenoh_figures_exam
 import zenoh_sample_bound_exam
 import zenoh_heap_wiring_exam
 import zenoh_lease_start_exam
@@ -7192,6 +7193,55 @@ COUNTS_CASES = 18
 COUNTS_CONTROLS = 12
 
 
+FIGURES_CASES = 41
+FIGURES_CONTROLS = 37
+FIGURES_TESTS = ("zenoh_link_limits_v3::the_service_follows_its_figures",)
+assert len(FIGURES_TESTS) == 1
+
+
+def run_figures() -> list[str]:
+    """The library's test of the link the service builds for each set of link figures, run alone by name."""
+    stdout, output = cargo_tests((FIGURES_TESTS[0], "--exact"), {**_os.environ})
+    passed = tests_passed(output)
+    missing = [name for name in FIGURES_TESTS if name not in passed]
+    if missing:
+        fail(f"figures: the exam's test did not run and pass: {', '.join(missing)}")
+    # The test prints through its own helper with the marker `figures`, so the reader slice, which keeps every `linkv3` line of the
+    # module and runs this test too, does not see them.
+    return [line[len("figures "):] for line in exam_lines(stdout) if line.startswith("figures ")]
+
+
+def figures_main(controls_only: bool) -> int:
+    """The link figures of the Zenoh service come from the manifest: declarations of the builder, the knob list, `main.rs` and the
+    link configuration read as facts, and the builder function run on synthetic manifests. The controls run first. The slice
+    fails on the files as they were."""
+    exam = zenoh_figures_exam
+    try:
+        refused_controls = exam.controls()
+        item_cases, item_controls = exam.item_pins()
+    except exam.FiguresError as error:
+        fail(f"figures: {error}")
+    if exam.CASES != FIGURES_CASES:
+        fail(f"figures: {exam.CASES} cases, the checker pins {FIGURES_CASES}")
+    if refused_controls != FIGURES_CONTROLS:
+        fail(f"figures: {refused_controls} controls, the checker pins {FIGURES_CONTROLS}")
+    if item_cases and item_cases != FIGURES_CASES:
+        fail(f"figures: the item fixes {item_cases} cases, the checker pins {FIGURES_CASES}")
+    if item_controls and item_controls != FIGURES_CONTROLS:
+        fail(f"figures: the item requires {item_controls} controls, the checker pins {FIGURES_CONTROLS}")
+    if controls_only:
+        print(f"zenoh profile 0 figures judge: refused {refused_controls} corrupted file sets")
+        return 0
+    try:
+        cases = exam.check_all() + exam.judge_follows(run_figures())
+    except exam.FiguresError as error:
+        fail(f"figures: {error}")
+    print(f"[zenoh-profile0] slice=figures cases={cases} controls={refused_controls}")
+    devloop_observations.record(casesObserved=cases, negativeControlsRefused=refused_controls)
+    print("zenoh profile 0 figures check: the builder derives the link figures from the manifest and the service links from them")
+    return 0
+
+
 def counts_main(controls_only: bool) -> int:
     """The counts of the Zenoh service come from the manifest: declarations of the builder, the knob list and `main.rs` read as
     facts, and the builder function run on synthetic manifests. The controls run first. The slice fails on the files as they
@@ -7512,7 +7562,7 @@ def linkstate_main(controls_only: bool) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--slice", choices=(*JUDGES, "composition", "xcheck", "stock", "links", "undeclare", "wildcard", "liveliness", "queries", "tokens", "rmw", "rmw-graph", "rmw-link", "rmw-data", "rmw-data-link", "rmw-client", "rmw-router-link", "rmw-graph-client", "limits-honor", "counts", "payload", "sample-bound", "heap-wiring", "rmw-service", "rmw-service-link", "rmw-caller", "rmw-durability", "rmw-durability-link", "rmw-link-caller", "rmw-router-forward", "rmw-router-decoder", "rmw-router-session", "rmw-router-link-forward", "rmw-router-pair", "rmw-shared-io", "rmw-client-put", "rmw-graph-put", "rmw-graph-token", "rmw-graph-interest", "rmw-graph-match", "rmw-leb64", "rmw-token", "rmw-entity", "rmw-nodes", "rmw-topics", "rmw-live", "rmw-discover", "rmw-parity-live", "rmw-component", "rmw-peer", "rmw-booted", "router-boot", "router-pair-boot", "subscribers", "qos", "congestion", "priorities", "best-effort", "send-window", "lanes", "link-limits-v3", "grants", "client", "client-v2", "client-v3", "client-v2-io", "client-v2-wire", "client-wire", "client-io", "client-abort", "grants-table", "grants-reader", "server", "server-v2", "grading", "limits", "service-component", "service-booted", "service-peer", "service-four", "service-chunks", "service-fault", "service-hostile", "router", "router-link", "close-full", "scouting", "linkstate", "stack-boot", "stack-compositions", "reclaim-release", "service", "service-link", "service-ranges", "service-receive", "service-send", "stored-subscription", "holder-fault", "service-stack", "link-v3-reader", "lost-holder", "tls-dependency", "serial-frame", "serial-link", "serial-device", "serial-acceptor", "lease-start"), required=True)
+    parser.add_argument("--slice", choices=(*JUDGES, "composition", "xcheck", "stock", "links", "undeclare", "wildcard", "liveliness", "queries", "tokens", "rmw", "rmw-graph", "rmw-link", "rmw-data", "rmw-data-link", "rmw-client", "rmw-router-link", "rmw-graph-client", "limits-honor", "counts", "payload", "figures", "sample-bound", "heap-wiring", "rmw-service", "rmw-service-link", "rmw-caller", "rmw-durability", "rmw-durability-link", "rmw-link-caller", "rmw-router-forward", "rmw-router-decoder", "rmw-router-session", "rmw-router-link-forward", "rmw-router-pair", "rmw-shared-io", "rmw-client-put", "rmw-graph-put", "rmw-graph-token", "rmw-graph-interest", "rmw-graph-match", "rmw-leb64", "rmw-token", "rmw-entity", "rmw-nodes", "rmw-topics", "rmw-live", "rmw-discover", "rmw-parity-live", "rmw-component", "rmw-peer", "rmw-booted", "router-boot", "router-pair-boot", "subscribers", "qos", "congestion", "priorities", "best-effort", "send-window", "lanes", "link-limits-v3", "grants", "client", "client-v2", "client-v3", "client-v2-io", "client-v2-wire", "client-wire", "client-io", "client-abort", "grants-table", "grants-reader", "server", "server-v2", "grading", "limits", "service-component", "service-booted", "service-peer", "service-four", "service-chunks", "service-fault", "service-hostile", "router", "router-link", "close-full", "scouting", "linkstate", "stack-boot", "stack-compositions", "reclaim-release", "service", "service-link", "service-ranges", "service-receive", "service-send", "stored-subscription", "holder-fault", "service-stack", "link-v3-reader", "lost-holder", "tls-dependency", "serial-frame", "serial-link", "serial-device", "serial-acceptor", "lease-start"), required=True)
     parser.add_argument("--controls-only", action="store_true")
     parser.add_argument("--save", type=_Path, help="with --slice service-chunks: save the transcript the judge reads into this new directory")
     parser.add_argument("--replay", type=_Path, help="with --slice service-chunks: judge a saved transcript; builds and boots nothing")
@@ -7723,6 +7773,8 @@ def main() -> int:
         return counts_main(arguments.controls_only)
     if arguments.slice == "payload":
         return payload_main(arguments.controls_only)
+    if arguments.slice == "figures":
+        return figures_main(arguments.controls_only)
     if arguments.slice == "sample-bound":
         return sample_bound_main(arguments.controls_only)
     if arguments.slice == "heap-wiring":

@@ -1,0 +1,94 @@
+s ::= import "./schema.zt";
+h ::= import "./helpers.zt";
+
+item :: s.Item = (h.task "01a2d0a0-7d2f-71e7-95ce-85b40718c95c" "zenoh-service-link-figures" "zenoh-service-core"
+  "The link figures of the Zenoh service come from the manifest"
+  "The batch the Zenoh service's link announces (2048), the key aliases (2), the subscribers of its peer (2) and the reassembly timeout (5000 ms) are literals of `service()` in `zenoh_link_limits_v3.rs`, and `main.rs` repeats the first three in the type of its `Link`. The service is built for the sample size of its manifest, and these four figures are the next values that a generation may want to state. This item adds an optional `zenohLink` record to the service instance of the generation manifest and of the system spec, makes the image builder export its four fields, and makes `main.rs` and a function `service_with` of the library build the link from them. A service that declares no record is built with the figures it had.")
+  with {
+    depends = {
+      "01a2cb85-a635-7496-b515-084b57cd7e97";
+      "01a2ccbe-8e2e-7673-8d3a-872782ddef07";
+    };
+    supersedes = {
+      "01a2d9c0-3b7e-7f14-a5c2-8d6e1f0b9a42/the-service-holds-the-wiring";
+      "01a2bb4f-4fe0-7329-86ac-7c4b0b23114c/the-link-may-be-a-heap-link";
+      "01a2cb85-a635-7496-b515-084b57cd7e97/main-reads-the-sample-size";
+      "01a2ccbe-8e2e-7673-8d3a-872782ddef07/the-three-names-are-closure-declared";
+    };
+    owns = {
+      "scripts/build/build-system-image.py";
+      "components/build-support/src/lib.rs";
+      "components/services/zenoh-service/src/main.rs";
+      "components/lib/src/zenoh_link_limits_v3.rs";
+      "components/lib/src/zenoh_link_limits_v3_tests.rs";
+      "contracts/generation-manifest/v1/schema.zt";
+      "contracts/system-spec/v1/schema.zt";
+      "scripts/check/check-system-image-aggregate.py";
+    };
+    nonGoals = {
+      h.nonGoal "A change to the limits record, `contracts/zenoh-service-limits/v1`, or to `ZenohLimitsEntry`. The record keeps its six fields, its layout and its version. The link figures are build inputs of the component and not limits the service hands to its holders, so they ride in a record of their own beside `zenohLimits`." h.agentDefault;
+      h.nonGoal "A refusal of a set of figures that is not a valid link. `Limits::check` judges a configuration, and the generation builder does not repeat it. A batch too small to carry a handshake fails where the service checks its own configuration, and not at the builder." h.agentDefault;
+      h.nonGoal "The chunks peer and every other reader of `SERVICE`. `SERVICE` of `zenoh_link_limits_v3` stays `service(8176)`, which is `service_with(8176, DEFAULT_FIGURES)`, so no other reader moves." h.agentDefault;
+      h.nonGoal "The identity values of the service: its zenoh id, its lease, its cookie and its peer address. They are declared in a record of their own by another item." h.agentDefault;
+      h.nonGoal "A booted composition that declares a record. No system spec declares `zenohLink` in this item, so every composition boots the service with the default figures. A booted run with another set is not observed." h.agentDefault;
+      h.nonGoal "Moving the four new knobs into `CLOSURE_DECLARED` of the aggregate check. This item holds them in the set `PENDING_FIRST_READ`, and a later planning pull request moves them and deletes the set." h.agentDefault;
+    };
+    requirements = {
+      h.req "the-schemas-declare-the-link-record"
+        "`contracts/generation-manifest/v1/schema.zt` declares `ZenohLinkEntry` with `batchBytes`, `maxKeys`, `maxSubscribers` and `reassemblyTimeoutMs`, and the `Instance` record holds it as the optional field `zenohLink`. The exam reads the four fields of each record. `contracts/system-spec/v1/schema.zt` declares `SystemZenohLink` with the same four fields and holds it as the optional field `zenohLink` of `SystemInstance`. `system_spec.py` copies the field from the spec to the manifest and refuses it on an instance other than `zenoh-service`, with a line the exam reads. The layout bounds of `zenoh_limits_exam.py` for the two instance records hold the count with the field."
+        { "zenoh_service_figures_check"; "zenoh_service_limits_check"; };
+      h.req "the-builder-exports-the-link-figures"
+        "`zenoh_environment` of `build-system-image.py` returns `SLIME_ZENOH_BATCH`, `SLIME_ZENOH_KEYS`, `SLIME_ZENOH_SUBSCRIBERS` and `SLIME_ZENOH_TIMEOUT` from the four fields of the `zenohLink` of the `zenoh-service` instance, and `build-support` lists the four names as compile-time knobs. It returns none of the four for a service that declares no record. A field that is 0, text, a boolean or missing fails the build with the text `positive integer`."
+        { "zenoh_service_figures_check"; };
+      h.req "main-builds-its-link-from-the-figures"
+        "`main.rs` declares `FIGURES` from the four knobs, each as `count(option_env!(\"<knob>\"), DEFAULT_FIGURES.<field>)` (the timeout with the casts to `usize` and `u64`), and its link configuration as `service_with(PAYLOAD as u64, FIGURES)`. `BATCH` is `FIGURES.batch_bytes`, `ALIASES` is `FIGURES.max_keys`, and `SUBSCRIBERS` is `FIGURES.max_subscribers + 3`, the subscribers of the peer and the 3 of the service. The `Link` alias takes its batch, its aliases and its subscribers from those three. The exams that pin the `Link` alias and `SERVICE` accept this form and the literal form."
+        { "zenoh_service_figures_check"; "zenoh_service_payload_check"; "zenoh_service_heap_wiring_check"; "zenoh_service_stack_check"; "zenoh_link_v3_reader_check"; };
+      h.req "the-pending-set-holds-the-link-knobs"
+        "`SLIME_ZENOH_HOLDERS`, `SLIME_ZENOH_ROWS` and `SLIME_ZENOH_PAYLOAD` stay in `CLOSURE_DECLARED` of `check-system-image-aggregate.py`, and no other class holds them. `PENDING_FIRST_READ` holds `SLIME_ZENOH_BATCH`, `SLIME_ZENOH_KEYS`, `SLIME_ZENOH_SUBSCRIBERS` and `SLIME_ZENOH_TIMEOUT`. A name in it is classified, is not reported as read by no build script, and may not be in another class. The gate passes before and after the builder quotes the four names. This restates what `zenoh-payload-declared` kept true for the three names, and retires what it stated about the set: the set exists, and it holds the four new names until the pull request that moves them into `CLOSURE_DECLARED`."
+        { "system_image_closure_aggregate_check"; };
+      h.req "the-link-follows-the-figures"
+        "`zenoh_link_limits_v3.rs` states `service_with(payload_bytes, figures)` as a `const fn` that holds each figure it is given, with the heap of `heap_needed()`, and `service(payload_bytes)` as `service_with(payload_bytes, DEFAULT_FIGURES)`. A Rust test of the library, `the_service_follows_its_figures`, prints for three sets of figures the figures the configuration holds, the figures of the session it describes, and its heap. The exam writes the expectation again, so a `service_with` that ignores a figure, or a session that does not follow the configuration, fails. The test prints through the marker `figures`."
+        { "zenoh_service_figures_check"; "zenoh_link_v3_reader_check"; };
+    };
+    acceptance = {
+      h.observedWhere "zenoh_service_figures_check" {
+        h.count "casesObserved" 41;
+        h.count "negativeControlsRefused" 37;
+      };
+      h.observed "system_image_closure_aggregate_check";
+      h.observedWhere "zenoh_service_payload_check" {
+        h.count "casesObserved" 18;
+        h.count "negativeControlsRefused" 13;
+      };
+      h.observedWhere "zenoh_service_heap_wiring_check" {
+        h.count "casesObserved" 20;
+        h.count "negativeControlsRefused" 20;
+      };
+      h.observedWhere "zenoh_service_stack_check" {
+        h.count "casesObserved" 12;
+        h.count "negativeControlsRefused" 163;
+      };
+      h.observedWhere "zenoh_link_v3_reader_check" {
+        h.count "casesObserved" 14;
+        h.count "negativeControlsRefused" 82;
+      };
+      h.observedWhere "zenoh_service_limits_check" {
+        h.count "casesObserved" 36;
+        h.count "negativeControlsRefused" 113;
+      };
+    };
+    decisions = {
+      h.decided "a-record-beside-the-limits-and-not-in-them"
+        "The link figures ride in an optional record `zenohLink` on the service instance, and not as fields of `zenohLimits`."
+        "the limits record has a fixed layout and a version that the grants contract, the root and the service decode. Adding a field to it changes a wire format and needs a version. The link figures are read by the builder, at build time, and reach no holder. A record of their own leaves the wire record as it is, and a service that declares none is built as before"
+        (h.fromHuman "Configurable from the generation" "the human's standing instruction for this task: the Zenoh service is configurable from the generation, with no arbitrary ceiling, and everything is configurable")
+        { "the-schemas-declare-the-link-record"; };
+      h.decided "the-instance-bound-moves-with-the-field"
+        "The layout bounds of `zenoh_limits_exam.py` for `Instance` and `SystemInstance` accept the count before and after the field, and a later planning pull request fixes each at the count with it."
+        "the schema check's memory grows with the optional fields of a record, and the bound exists to hold it. Measured on this change: the schema check of the manifest peaks at 8995688 KB on main and at 8995356 KB with the field, so one more optional field on `Instance` costs no measurable memory. The exam change lands in a planning pull request and the schema change in an implementation pull request, so the bound accepts both counts in between"
+        h.agentDefault
+        { "the-schemas-declare-the-link-record"; };
+    };
+  };
+
+item
