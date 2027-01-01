@@ -7193,14 +7193,14 @@ COUNTS_CASES = 18
 COUNTS_CONTROLS = 12
 
 
-FIGURES_CASES = 36
-FIGURES_CONTROLS = 32
+FIGURES_CASES = 41
+FIGURES_CONTROLS = 37
 FIGURES_TESTS = ("zenoh_link_limits_v3::the_service_follows_its_figures",)
 assert len(FIGURES_TESTS) == 1
 
 
 def run_figures() -> list[str]:
-    """The library's test of the link the service builds for each payload, run alone by name."""
+    """The library's test of the link the service builds for each set of link figures, run alone by name."""
     stdout, output = cargo_tests((FIGURES_TESTS[0], "--exact"), {**_os.environ})
     passed = tests_passed(output)
     missing = [name for name in FIGURES_TESTS if name not in passed]
@@ -7241,9 +7241,6 @@ def figures_main(controls_only: bool) -> int:
     print("zenoh profile 0 figures check: the builder derives the link figures from the manifest and the service links from them")
     return 0
 
-
-COUNTS_CASES = 18
-COUNTS_CONTROLS = 12
 
 def counts_main(controls_only: bool) -> int:
     """The counts of the Zenoh service come from the manifest: declarations of the builder, the knob list and `main.rs` read as

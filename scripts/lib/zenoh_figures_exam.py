@@ -51,14 +51,23 @@ def _knob_fact(knob: str) -> facts.Fact:
     return (f"knob-{knob}", KNOBS, rf'^    "{knob}",$', f'    "{knob}",')
 
 
-def _main_fact(knob: str) -> facts.Fact:
-    return (f"main-reads-{knob}", MAIN, rf'option_env!\("{knob}"\)', f'        option_env!("{knob}"),')
+def _main_fact(field: str, knob: str, cast: str) -> facts.Fact:
+    """`FIGURES` reads the knob with the `count` function and the default of `DEFAULT_FIGURES`, on one line or as rustfmt wraps it."""
+    field_name = {"SLIME_ZENOH_BATCH": "batch_bytes", "SLIME_ZENOH_KEYS": "max_keys", "SLIME_ZENOH_SUBSCRIBERS": "max_subscribers",
+                  "SLIME_ZENOH_TIMEOUT": "reassembly_timeout_ms"}[knob]
+    tail = r" as u64" if cast else ""
+    cast_text = " as usize" if cast else ""
+    pattern = (rf'^\s*{field_name}: count\(\s*option_env!\("{knob}"\),\s*DEFAULT_FIGURES\.{field_name}{cast_text},?\s*\){tail},$')
+    example = f'    {field_name}: count(option_env!("{knob}"), DEFAULT_FIGURES.{field_name}{cast_text}){tail},'
+    return (f"main-reads-{knob}", MAIN, pattern, example)
 
 
 FACTS: tuple[facts.Fact, ...] = (
     *(_builder_fact(field, knob) for field, knob, _ in FIGURES),
     *(_knob_fact(knob) for _f, knob, _d in FIGURES),
-    *(_main_fact(knob) for _f, knob, _d in FIGURES),
+    *(_main_fact(field, knob, knob == "SLIME_ZENOH_TIMEOUT") for field, knob, _d in FIGURES),
+    ("main-batch-is-the-figure", MAIN, r"^const BATCH: usize = FIGURES\.batch_bytes;$", "const BATCH: usize = FIGURES.batch_bytes;"),
+    ("main-aliases-are-the-figure", MAIN, r"^const ALIASES: usize = FIGURES\.max_keys;$", "const ALIASES: usize = FIGURES.max_keys;"),
     ("main-service", MAIN, r"^const SERVICE: LinkLimits = service_with\(PAYLOAD as u64, FIGURES\);$",
      "const SERVICE: LinkLimits = service_with(PAYLOAD as u64, FIGURES);"),
     ("main-link-alias", MAIN, r"^pub type Link<'a, 'b> = LinkOf<Stream<Wire<'a, 'b>>, BATCH, ALIASES, SUBSCRIBERS, 129, 0, 8, 4>;$",
@@ -76,6 +85,14 @@ FACTS: tuple[facts.Fact, ...] = (
     ("spec-carries-link", SPEC_PY, r'"zenohLimits", "zenohLink"\):', '        for field in ("priority", "extraThreads", "workerPriority", "zenohLimits", "zenohLink"):'),
     ("manifest-schema-link", MANIFEST_SCHEMA, r"^  zenohLink\? : ZenohLinkEntry;$", "  zenohLink? : ZenohLinkEntry;"),
     ("spec-schema-link", SPEC_SCHEMA, r"^  zenohLink\? : SystemZenohLink;$", "  zenohLink? : SystemZenohLink;"),
+    ("manifest-link-record", MANIFEST_SCHEMA,
+     r"^ZenohLinkEntry :: type \{\n  batchBytes : Int;\n  maxKeys : Int;\n  maxSubscribers : Int;\n  reassemblyTimeoutMs : Int;\n\};$",
+     "ZenohLinkEntry :: type {\n  batchBytes : Int;\n  maxKeys : Int;\n  maxSubscribers : Int;\n  reassemblyTimeoutMs : Int;\n};"),
+    ("spec-link-record", SPEC_SCHEMA,
+     r"^SystemZenohLink :: type \{\n  batchBytes : Int;\n  maxKeys : Int;\n  maxSubscribers : Int;\n  reassemblyTimeoutMs : Int;\n\};$",
+     "SystemZenohLink :: type {\n  batchBytes : Int;\n  maxKeys : Int;\n  maxSubscribers : Int;\n  reassemblyTimeoutMs : Int;\n};"),
+    ("spec-refuses-stray-link", SPEC_PY, r'_fail\("zenohLink: only the zenoh-service instance builds its session from link figures"\)',
+     '        _fail("zenohLink: only the zenoh-service instance builds its session from link figures")'),
 )
 # The literals of the old configuration are gone from `service_with`: each figure is the record's. `DEFAULT_FIGURES` holds the same
 # numbers at the indent of a constant's field, four spaces, and `service_with` builds its `Limits` at eight, so the patterns name eight.
