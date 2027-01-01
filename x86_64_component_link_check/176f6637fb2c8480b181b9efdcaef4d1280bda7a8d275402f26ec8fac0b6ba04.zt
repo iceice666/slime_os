@@ -1,0 +1,14 @@
+o ::= import "./schema.zt";
+r :: o.Record = {
+  schema = o.schemaVersion;
+  target = "x86_64_component_link_check";
+  closureDigest = "176f6637fb2c8480b181b9efdcaef4d1280bda7a8d275402f26ec8fac0b6ba04";
+  passed = true;
+  exitCode = 0;
+  counts = { { key = "casesObserved"; value = 3; }; { key = "negativeControlsRefused"; value = 2; }; };
+  flags = {;};
+  observedAt = "2027-01-01T04:47:49Z";
+  runner = "ci";
+  toolchain = { { name = "rustc"; version = "nightly-2026-05-26"; }; { name = "zutai"; version = "b667e3c5018e69a3f8e39948a73a6c57c514de6e"; }; };
+};
+r
