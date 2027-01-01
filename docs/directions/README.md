@@ -23,6 +23,7 @@
 | 29 | [Schema-declared state merge](29-schema-state-merge.md) | sync |
 | 32 | [Scheduling class and QoS authority](32-scheduling-authority.md) | lifecycle |
 | 34 | [Root capacity ceilings: threads and cores](34-capacity-ceilings.md) | capacity |
+| 35 | [Choreographies and quantitative types as a system description](35-choreography-quantitative-description.md) | development |
 
 ## Routes
 
@@ -57,6 +58,16 @@ route when they span clusters.
   [capacity plan](../plans/memory-capacity.md). Memory qualification does not
   establish support for additional threads, cores, or a particular guest,
   inference engine, or multi-queue driver workload.
+- **development** (35): what a component author and an integrator write.
+  Entry 35 derives per-role protocol bindings and a composition check from one
+  description, and proposes that description as the authored form of a
+  composition. The [component SDK](../architecture/component-system-image.md)
+  carries the bindings, the
+  [out-of-tree plan](../plans/out-of-tree-components.md) owns where external
+  components and compositions live, and the
+  [native development plan](../plans/native-development.md) owns the language
+  that imports the bindings. Entry 7 generates from the same contracts. Its membrane is where
+  a trace would be checked against a projected protocol.
 
 ## Research references
 
@@ -80,3 +91,6 @@ Slime-specific rather than adopting any external system wholesale.
   inform M5.6b's deployment/state pairing and explicit reachability roots.
 - [seL4 capDL](https://docs.sel4.systems/projects/capdl/) informs the static
   authority questions in entries 1 and 9.
+- [Quantitative type theory](https://bentnib.org/quantitative-type-theory.html)
+  and [resource-aware session types](https://arxiv.org/abs/1712.08310) inform
+  entry 35's grades and projected protocols.
