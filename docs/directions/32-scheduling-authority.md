@@ -2,9 +2,19 @@
 
 | | |
 | --- | --- |
-| Route | lifecycle |
+| Route | runtime |
 | Current owner | [Runtime scheduling class](../architecture/runtime-authority.md#scheduling-class) |
 | Related exploration | [Resource accounts](25-resource-accounts.md), [energy accounting](17-energy-accounting.md), and [foreign workloads](../plans/foreign-workloads.md) |
+
+## Motivation
+
+[`contracts/scheduling-class/v1/`](../../contracts/scheduling-class/v1/schema.zt)
+assigns an instance one of three classes. A class controls ordering only. The
+pinned kernels run with `KernelIsMCS OFF`, so no CPU time budget or period
+exists. The current owner page states that mechanism.
+
+This entry keeps three composition questions that the owner page does not
+answer. No design exists for any of them.
 
 ## Open questions
 

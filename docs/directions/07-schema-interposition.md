@@ -2,48 +2,45 @@
 
 | | |
 | --- | --- |
-| Route | determinism; secondary: interposition |
-| Enables | [entry 11](11-flight-recorder-replay.md) (recording machinery), agent dry-runs claimed in README's agentic direction |
+| Route | composition; secondary: verification |
+| Current owner | [Typed data fabric](../architecture/typed-data-fabric.md#time-qos-visibility-and-recording) |
+| Enables | recording hops for [entry 11](11-flight-recorder-replay.md); simulated devices for [entry 26](26-hermetic-testing.md); the agent dry runs of the [root README's agentic direction](../../README.md#agentic-direction) |
 
 ## Motivation
 
-Membranes and dry-run proxies are already claimed in README's agentic
-direction: because no component holds ambient authority, every capability
-can be transparently interposed. What is missing is the toolchain: because
-all IPC is schema-first, a membrane can be *generated* from `contracts/` —
-recording, throttling, sanitizing, and fault injection for any endpoint
-with zero hand-written protocol code. Each new schema then comes with its
-interposition machinery for free.
+A generation declares interposition. A participant row of a system spec names a
+chain of hop components. A hop is an ordinary component. It holds only the
+roles that the generation mints for it, and its view of the graph is empty.
+`just sel4_visibility_check` owns that evidence. `just sel4_fault_check` boots a
+plane whose hop dies.
 
-## Design sketch
+Every chain in the system specs names a test component that a person wrote.
+[`fabric-proxy`](../../components/testkit/fabric-proxy/src/main.rs) relays one
+stream route. No tool produces a hop from an interface schema.
 
-The generator consumes a schema and emits an interposition component:
-for each endpoint, a proxy that holds the real capability, exposes the
-same schema version to the client, and applies a policy declared at
-spawn — record every message, inject a declared failure at message N,
-throttle to a rate, or sanitize fields. The policy is data (manifest or
-spawn-time grant), keeping the kernel policy-free.
+This entry keeps that toolchain. Every route has an interface identity with
+generated bindings, so a tool can emit the hop for a route. A robot uses a hop
+for four jobs:
 
-Recording format matters beyond this entry: [entry 11](11-flight-recorder-replay.md)
-defines a bug report as generation hash plus IPC trace, so the trace
-format the membrane emits should be the one 11 standardizes — bounded,
-canonical, and storable as an object in the M5.4 store.
-
-Fault-injection parity with M5.3 is the acceptance bar: the generated
-membrane must reproduce a `storage_fault_check` failure class from a
-recorded trace deterministically, proving the generated code matches the
-hand-written semantics before any new protocol trusts it.
+- It records a route.
+- It injects a declared fault.
+- It replaces a device with a recorded source.
+- It previews a command without driving the actuator.
 
 ## Open questions
 
-- Membrane placement: a userspace proxy component per interposed
-  endpoint (current membrane model), or a shared interposition service
-  multiplexing many endpoints?
-- How does the client receive the membrane's endpoint instead of the
-  real one — spawn-time wiring by the supervisor, preserving the
-  manifest's declared graph shape?
-- Trace format ownership: does this entry define it, or does entry 11
-  (the consumer) define it and this entry conform?
-- Sanitization policies are schema-specific logic — expressed how, if
-  "zero hand-written protocol code" is the goal? (A declared field
-  constraint language, or escape hatch to hand-written filters?)
+- Does a tool emit one hop per interface, or does one generic hop relay any
+  stream without decoding it? Recording and throttling read no field. A rule
+  over a field needs the schema.
+- Where does the policy of a hop live? The system spec names the chain and
+  carries no policy for a hop.
+- What must a hop on a call or an operation preserve? The call broker owns
+  deadlines, cancellation, and held requests, and a hop must not change them.
+- How does an author state a rule over a field, such as a range? A constraint
+  language keeps the hop generated. A filter written by hand does not.
+- What does a dry-run hop answer to its caller? A hop that answers for an
+  actuator must state that no device moved.
+- What does a hop cost on a control route? Each hop adds one relay step, and a
+  deadline of [entry 38](38-lifecycle-qos-contracts.md) must include it.
+- What proves a generated hop? One candidate is the `fabric-proxy` evidence,
+  reproduced by a generated hop on the same route.

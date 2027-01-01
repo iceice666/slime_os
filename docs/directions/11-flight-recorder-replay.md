@@ -2,50 +2,44 @@
 
 | | |
 | --- | --- |
-| Route | determinism |
-| Depends on | replay of arbitrary components additionally wants [D3 deterministic-component authority](../plans/native-development.md#deterministic-component-authority) |
-| Enables | [entry 26](26-hermetic-testing.md); failure reports as generation hash + trace |
+| Route | verification |
+| Current owner | [Recording and determinism](../architecture/runtime-authority.md#recording-and-determinism) |
+| Related plan | [D3 deterministic-component authority](../plans/native-development.md#deterministic-component-authority) |
+| Enables | [entry 26](26-hermetic-testing.md); a failure report that holds a generation identity and a recording |
 
 ## Motivation
 
-All component input crosses channel boundaries, so recording at that
-boundary yields deterministic re-execution of a single component. A bug
-report becomes a generation hash plus an IPC trace: the reporter's exact
-component bytes (content-addressed by the generation) and exact inputs
-(the trace) are both in the report, so the failure is reproducible by
-anyone, anywhere, without the reporter's machine.
+[`contracts/recording-policy/v1/`](../../contracts/recording-policy/v1/schema.zt)
+declares which instances record and which replay. A recording is a stream of
+[`fabric-trace/v1`](../../contracts/fabric-trace/v1/schema.zt) records. Clock
+reads, timer expiries, lifecycle transitions, outputs, and fabric traffic share
+one order in it. Admission refuses a determinism claim for an instance that
+holds an unrecorded authority. Replay compares typed outputs field by field.
+`just replay_check` owns that evidence.
 
-For agent components this is the audit primitive: what the agent did is
-what crossed its channels, and a trace is the complete, checkable record.
+The contract bounds one recording at 64 records of 64 bytes, which is one page.
+A run of a robot produces more records than that.
 
-## Design sketch
-
-Two halves with separate blockers. Recording: generalize the M5.3
-recorder into the entry-7 membrane so any endpoint's traffic can be
-captured in a bounded canonical trace format, sealed as an object. This
-half is legal today and its format design should be co-designed with
-entry 7.
-
-Replay: a harness that instantiates the component from the named
-generation with a virtual channel set, feeds the trace, and compares
-output byte-for-byte. For components declared deterministic under
-D3's authority rule, replay needs no undeclared nondeterminism input. For others,
-the trace must additionally capture every nondeterminism draw (clock reads,
-entropy); D3 retains the seeded-stream option for reproducible entropy.
-
-Replay scope is deliberately per-component, not whole-system: the
-component is the determinism boundary, peers are replaced by the trace.
-Whole-graph replay is not a goal of this entry.
+This entry keeps the flight recorder. A robot keeps that recording while it
+runs, and a person reads it after a failure.
 
 ## Open questions
 
-- Trace format: per-endpoint streams or a single causally ordered log?
-  (The former composes with per-component replay; the latter with
-  multi-component analysis.)
-- How are large payloads represented — inline (bounded, heavy) or as
-  content-addressed object references into the M5.4 store?
-- For non-deterministic components, is trace-captured nondeterminism
-  sufficient, or must replay refuse components lacking D3 deterministic-component
-  declarations?
-- Where does replay run — host-side against the same component bytes, or
-  under QEMU as a test target like `storage_fault_check`?
+- Does a flight recorder keep a ring that overwrites its oldest record, or a
+  sequence of sealed pages?
+- A record is 64 bytes. How does a recording carry a larger sample, such as a
+  lidar scan? A reference to a stored object is one candidate.
+- Which component keeps the recording when the recorded instance faults, and
+  when the robot reboots?
+- How does a recording leave the robot? A failure report needs the generation
+  identity and the recording in one object.
+- Who may read a recording? It holds every input of an instance.
+- The contract admits a recorder that claims no determinism. Does a failure
+  report accept such a recording when replay is refused?
+- `just replay_check` replays inside one QEMU composition. Where does a
+  developer replay a recording from a robot: on a host, on QEMU, or on a second
+  robot?
+- ROS tools read bag files. Does an exporter convert a recording to a bag, and
+  which component owns that conversion?
+- Does the recorder of a route become a generated hop of
+  [entry 7](07-schema-interposition.md)?

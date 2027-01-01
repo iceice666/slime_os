@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Route | updates |
+| Route | deployment |
 | Enables | pre-activation health checking that never spends a real boot attempt |
 
 ## Motivation

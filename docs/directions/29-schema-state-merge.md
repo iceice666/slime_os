@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Route | sync |
+| Route | parked |
 | Depends on | entries [14](14-cross-machine-sync.md) and [15](15-zutai-state-migrations.md); Zutai evaluation in the sync path (host-side acceptable initially) |
 | Enables | multi-machine state without silent winner-picking |
 

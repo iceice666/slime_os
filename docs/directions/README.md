@@ -1,78 +1,148 @@
 # Exploratory directions register
 
-## Entry index
+This register owns exploratory directions: designs that follow from the vision
+and are not committed work. An entry becomes work only through a canonical
+work item with an observable exit condition, and design context in the owning
+[`docs/plans/`](../plans/README.md) page.
 
-| # | Direction | Route |
-| --- | --- | --- |
-| 1 | [Authority diff as a build-pipeline gate](01-authority-diff-gate.md) | authority |
-| 7 | [Schema-driven interposition toolchain](07-schema-interposition.md) | determinism; interposition |
-| 8 | [Declarative supervision and restart policy](08-declarative-supervision.md) | lifecycle |
-| 9 | [Manifest static analysis and grant-graph introspection](09-grant-graph-introspection.md) | authority |
-| 11 | [IPC flight recorder and deterministic replay](11-flight-recorder-replay.md) | determinism |
-| 12 | [Generation bisect](12-generation-bisect.md) | updates |
-| 13 | [Shadow boot](13-shadow-boot.md) | updates |
-| 14 | [Cross-machine generation sync](14-cross-machine-sync.md) | sync |
-| 15 | [Zutai-defined state migrations](15-zutai-state-migrations.md) | sync |
-| 16 | [Powerbox UI](16-powerbox.md) | lifecycle |
-| 17 | [Per-component energy accounting](17-energy-accounting.md) | hardware |
-| 18 | [Per-destination network authority](18-network-authority.md) | hardware |
-| 19 | [MPK/PKU lightweight compartments](19-mpk-compartments.md) | hardware |
-| 25 | [Resource accounts as capabilities](25-resource-accounts.md) | lifecycle |
-| 26 | [Hermetic generation testing](26-hermetic-testing.md) | determinism |
-| 27 | [Policy-carrying generations](27-policy-carrying-generations.md) | authority |
-| 29 | [Schema-declared state merge](29-schema-state-merge.md) | sync |
-| 32 | [Scheduling class and QoS authority](32-scheduling-authority.md) | lifecycle |
-| 34 | [Root capacity ceilings: threads and cores](34-capacity-ceilings.md) | capacity |
-| 35 | [Choreographies and quantitative types as a system description](35-choreography-quantitative-description.md) | development |
+## Focus: a robot operating system
+
+The register orders its entries by their use for a robot operating system.
+Here that means Slime OS as the runtime of one robot. Its components read
+sensors, run controllers and planners, drive actuators, and exchange typed data
+with ROS 2 peers.
+
+The focus orders this register. It adds no claim about current behavior. These
+pages own the robot work that exists or is planned:
+
+- [ROS 2 wire compatibility](../plans/ros2-wire-compatibility.md) and the
+  [RPi5 ROS 2 demo](../plans/rpi5-ros2-demo.md) own the ROS 2 requirements.
+- [Zenoh Profile 0 transport](../architecture/zenoh-transport.md) owns the
+  transport that exists.
+- [Robot runtime outcomes](../architecture/runtime-authority.md#robot-runtime-outcomes)
+  owns the `sel4-robot-runtime` plane.
+
+Each entry names one route. A route is a reading aid, not a status. `parked` is
+the exception: it marks an entry outside the focus.
+
+An entry with a `Current owner` row extends mechanism that exists. That row
+names the page that owns the mechanism. The entry keeps what that page leaves
+open.
 
 ## Routes
 
-Routes are a reading aid, not a status axis; entries may name a secondary
-route when they span clusters.
+### runtime
 
-- **authority** (1, 9, 27): static authority analysis. Entry 9 builds the grant-graph
-  query engine over machine-readable manifests; entry 1 is two graph
-  snapshots plus a CI sign-off gate; entry 27 turns a graph predicate into
-  a generation-carried, boot-verified invariant. Later
-  hardware-route entries (18) consume the same engine as audit queries.
-- **determinism** (7, 11, 26): Entry 7's generated membranes supply the recording machinery 11
-  generalizes.
-- **sync** (14, 15, 29): a dependency chain — transfer and activation
-  (14) plus schema migration (15) compose into deterministic three-way
-  state merge (29).
-- **lifecycle** (8, 16, 25, 32): supervision
-  (8), resource accounts (25), powerbox interaction (16), and scheduling
-  policy (32). The [runtime reference](../architecture/runtime-authority.md)
-  owns current restart and class-ordering mechanisms; the
-  [MCS proposal](../decisions/mcs-cpu-budgets.md) owns the conserved-CPU-budget
-  boundary. Neither replaces the remaining exploratory composition questions.
-- **updates** (12, 13): machinery around the generation parent
-  chain — bisect (12) and shadow boot (13) consume M5.6 rollback.
-- **hardware** (17, 18, 19): daily-driver and Framework-target work,
-  all bound to the Hardware H track at the kernel level; each has a capability-matrix amendment
-  or design-note half that is legal today.
-- **capacity** (34): additional worker threads and SMP remain exploratory.
-  Current private-memory bounds belong to the
-  [private-memory reference](../architecture/private-memory.md), and further
-  target-qualified memory workloads belong to the
-  [capacity plan](../plans/memory-capacity.md). Memory qualification does not
-  establish support for additional threads, cores, or a particular guest,
-  inference engine, or multi-queue driver workload.
-- **development** (35): what a component author and an integrator write.
-  Entry 35 derives per-role protocol bindings and a composition check from one
-  description, and proposes that description as the authored form of a
-  composition. The [component SDK](../architecture/component-system-image.md)
-  carries the bindings, the
-  [out-of-tree plan](../plans/out-of-tree-components.md) owns where external
-  components and compositions live, and the
-  [native development plan](../plans/native-development.md) owns the language
-  that imports the bindings. Entry 7 generates from the same contracts. Its membrane is where
-  a trace would be checked against a projected protocol.
+What keeps the components of a robot running and on time. The
+[runtime reference](../architecture/runtime-authority.md) owns the current
+restart, lifetime, and class mechanisms. The
+[MCS proposal](../decisions/mcs-cpu-budgets.md) owns the boundary of a
+conserved CPU budget. The [private-memory reference](../architecture/private-memory.md)
+and the [capacity plan](../plans/memory-capacity.md) own memory bounds.
+
+| # | Direction | Use for a robot |
+| --- | --- | --- |
+| 8 | [Declarative supervision and restart policy](08-declarative-supervision.md) | Recovery from a controller fault as declared policy. |
+| 25 | [Resource accounts as capabilities](25-resource-accounts.md) | A perception component cannot exhaust what the control loop needs. |
+| 32 | [Scheduling class and QoS authority](32-scheduling-authority.md) | Whether a control loop needs more than class ordering. |
+| 34 | [Root capacity ceilings: threads and cores](34-capacity-ceilings.md) | Perception and control on several threads and cores. |
+| 38 | [Lifecycle and QoS: from declared to enforced](38-lifecycle-qos-contracts.md) | A stale sensor and a missed deadline have declared consequences. |
+
+### devices
+
+How a sensor or an actuator becomes a component that others consume. The
+[I/O substrate](../architecture/io-substrate.md) owns current hardware
+authority. The hardware plans own device qualification.
+
+| # | Direction | Use for a robot |
+| --- | --- | --- |
+| 37 | [Hardware services and device binding](37-hardware-services.md) | A controller names a device class, not a driver. |
+
+### composition
+
+What a component author and an integrator write. Entry 35 derives protocol
+bindings and a composition check from one description. The
+[component SDK](../architecture/component-system-image.md) carries the
+bindings. The [out-of-tree plan](../plans/out-of-tree-components.md) owns where
+external components live. The
+[native development plan](../plans/native-development.md) owns the language
+that imports the bindings. Entry 7 generates from the same contracts.
+
+| # | Direction | Use for a robot |
+| --- | --- | --- |
+| 7 | [Schema-driven interposition toolchain](07-schema-interposition.md) | A generated hop records a route, injects a fault, or replaces a device. |
+| 35 | [Choreographies and quantitative types as a system description](35-choreography-quantitative-description.md) | One description states message order and use counts for a composition. |
+
+### verification
+
+How a robot behavior is recorded, replayed, and tested without a robot. The
+[recording and determinism reference](../architecture/runtime-authority.md#recording-and-determinism)
+owns the typed recording and replay that exist. Entry 7 has this route as its
+secondary route.
+
+| # | Direction | Use for a robot |
+| --- | --- | --- |
+| 11 | [IPC flight recorder and deterministic replay](11-flight-recorder-replay.md) | A failure report is a generation hash and a trace. |
+| 26 | [Hermetic generation testing](26-hermetic-testing.md) | A robot composition runs on simulated time and repeats in CI. |
+
+### safety
+
+What a component or an agent may reach, and what stops a robot. Entry 36 states
+the envelope. Entry 9 builds the query engine over the grant graph. Entry 1 is
+two graph snapshots and a sign-off gate. Entry 27 turns a graph predicate into
+an invariant that the boot verifies. The
+[network service](../architecture/network-service.md) owns current destination
+authority.
+
+| # | Direction | Use for a robot |
+| --- | --- | --- |
+| 1 | [Authority diff as a build-pipeline gate](01-authority-diff-gate.md) | A change that lets a component reach an actuator needs a sign-off. |
+| 9 | [Manifest static analysis and grant-graph introspection](09-grant-graph-introspection.md) | A query answers which components can command which actuator. |
+| 18 | [Per-destination network authority](18-network-authority.md) | The manifest lists every remote that a robot component can reach. |
+| 27 | [Policy-carrying generations](27-policy-carrying-generations.md) | A generation that loses its stop path does not boot. |
+| 36 | [Safety envelope: limits, stop, and safe state](36-safety-envelope.md) | Actuator limits, a stop authority, and a safe state as generation data. |
+
+### deployment
+
+How a generation reaches a robot and how an update goes back.
+[Generation management](../architecture/generation-management.md#rollback-recovery-and-transfer-planes)
+owns the current rollback, recovery, and transfer planes.
+
+| # | Direction | Use for a robot |
+| --- | --- | --- |
+| 12 | [Generation bisect](12-generation-bisect.md) | The machine finds the update that regressed a behavior. |
+| 13 | [Shadow boot](13-shadow-boot.md) | A rehearsal rejects a broken update before the robot spends a boot. |
+| 14 | [Cross-machine generation sync](14-cross-machine-sync.md) | A generation moves from a build host to a robot with its grants. |
+| 15 | [Zutai-defined state migrations](15-zutai-state-migrations.md) | A stateful component keeps its state across a schema change. |
+
+## Parked entries
+
+These entries stay in the register and are outside the focus. Each names the
+condition that returns it.
+
+| # | Direction | Why parked | Returns when |
+| --- | --- | --- | --- |
+| 16 | [Powerbox UI](16-powerbox.md) | It needs a display, a compositor, and a desktop user. | A robot composition needs a human grant gesture. |
+| 17 | [Per-component energy accounting](17-energy-accounting.md) | Its design binds to the Framework laptop. | A battery robot target is named. |
+| 19 | [MPK/PKU lightweight compartments](19-mpk-compartments.md) | Its design uses the x86-64 protection keys of the Framework CPU. | A robot target with protection keys needs an in-process boundary. |
+| 29 | [Schema-declared state merge](29-schema-state-merge.md) | It merges state that diverged on two machines. | Two robots share one state binding. |
+
+## Gaps
+
+A robot operating system needs these topics. No entry and no plan owns them.
+
+- **Compatibility check.** A host check compares two component specs and a
+  target: interface, data type, resources, QoS, and platform. It answers
+  compatible, compatible with an adapter, or incompatible, with a reason.
+- **Time synchronization.** Two machines agree on a timestamp, and a
+  diagnostic reports a late sample.
+- **Operator observability.** One read shows the state, health, and resource
+  use of every instance in a running graph.
 
 ## Research references
 
-The resulting contracts remain
-Slime-specific rather than adopting any external system wholesale.
+The resulting contracts remain specific to Slime OS. They adopt no external
+system as a whole.
 
 - [Genode Foundations](https://genode.org/documentation/genode-foundations/)
   informs entry 25's account-derived resource delegation; the Slime delta is
@@ -94,3 +164,11 @@ Slime-specific rather than adopting any external system wholesale.
 - [Quantitative type theory](https://bentnib.org/quantitative-type-theory.html)
   and [resource-aware session types](https://arxiv.org/abs/1712.08310) inform
   entry 35's grades and projected protocols.
+- [ROS 2 managed nodes](https://design.ros2.org/articles/node_lifecycle.html)
+  and [ROS QoS deadline, liveliness, and lifespan](https://design.ros2.org/articles/qos_deadline_liveliness_lifespan.html)
+  inform entry 38's requested transitions and timed policies.
+- [ROS 2 clock and time](https://design.ros2.org/articles/clock_and_time.html)
+  informs entry 26's simulated time.
+- The [seL4 Device Driver Framework](https://github.com/au-ts/sddf) informs
+  entry 37's class contracts.
+- The stop categories of IEC 60204-1 inform entry 36's safe state.

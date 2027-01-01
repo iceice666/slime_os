@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Route | authority |
+| Route | safety |
 | Enables | turns [entry 1](01-authority-diff-gate.md)'s CI gate into a boot gate |
 
 ## Motivation

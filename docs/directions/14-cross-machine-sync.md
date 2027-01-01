@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Route | sync |
+| Route | deployment |
 | Depends on | general network transport additionally depends on Hardware H6 |
 | Enables | [entry 29](29-schema-state-merge.md), [distributed capabilities](../plans/authority-and-trust.md#distributed-capabilities) |
 

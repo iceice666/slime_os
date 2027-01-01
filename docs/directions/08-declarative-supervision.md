@@ -2,52 +2,42 @@
 
 | | |
 | --- | --- |
-| Route | lifecycle |
-| Enables | "let it crash" component design; restart-budget policy as manifest data |
+| Route | runtime |
+| Current owner | [Lifecycle and supervised restart](../architecture/runtime-authority.md#lifecycle-and-supervised-restart) |
+| Related exploration | [Lifecycle and QoS](38-lifecycle-qos-contracts.md), [resource accounts](25-resource-accounts.md), and the [safety envelope](36-safety-envelope.md) |
 
 ## Motivation
 
-M6 already supplies supervision handles and structured outcomes, but the
-general restart-policy semantics remain open. Explore Erlang-style restart
-policy as manifest data: restart limits, backoff, and whether state is
-`preserve` or `ephemeral` across restarts. "Let it crash" plus
-capability re-grant — a component's recovery strategy is declared,
-auditable, and rollbackable like every other policy, instead of being
-hard-coded per service.
+[`contracts/lifecycle-policy/v1/`](../../contracts/lifecycle-policy/v1/schema.zt)
+declares restart policy as generation data. Each instance has restart causes,
+an attempt bound, and a backoff. A userspace supervisor decides each restart.
+The root refuses an early restart and a restart past the bound. Each restart
+constructs a fresh instance, so no capability survives the old task.
+`just lifecycle_restart_check` owns that evidence.
 
-## Design sketch
+The generation therefore holds the restart budget, and a supervisor cannot
+widen it. The current owner page states that mechanism.
 
-Policy as manifest data, per component: max restarts within a window,
-backoff curve, state disposition on restart, and escalation (what the
-supervisor does when the budget is exhausted — report structured failed
-status through the health service, or escalate to its own supervisor).
-The generation's declared graph implies the supervision tree; the
-horizon's supervision handle is the capability a supervisor holds over
-its children.
-
-Restart with fresh grants: a restarted component is re-spawned from its
-immutable image with grants re-derived from the supervisor's own set —
-never retained across the crash, so a crashed component's possibly
-confused authority dies with it. This composes with
-[entry 25](25-resource-accounts.md): restarts charge the supervisor's
-account, bounding restart storms by quota as well as by policy count.
-
-State disposition per binding: `ephemeral` state is fresh on restart,
-`preserve` survives, and `snapshotBeforeUpgrade`/`discardOnRollback`
-interact with restarts only at generation boundaries — the within-
-generation semantics must not contradict M5.6b's cross-generation ones.
-
-Restart storms versus health checks: rapid crash loops must surface as
-unhealthy before consuming unbounded quota; the backoff and limit policy
-is where this is expressed.
+This entry keeps the restart questions that the contract does not answer. A
+robot runs for a long time, and a controller can fault while an actuator moves.
 
 ## Open questions
 
-- Who holds the restart budget — the supervisor as policy executor, or
-  the generation as policy data the supervisor cannot widen?
-- Does a component's declared dependency graph order restarts
-  (dependents restarted after dependencies)?
-- Is escalation hierarchical (supervisor of supervisors) or flat
-  (straight to the health service)?
-- How are in-flight channel messages to a crashed component handled —
-  failed, queued for the restart, or caller-visible errors?
+- `attempts` is a total, not a rate. Does a robot that runs for weeks need a
+  bound per time window?
+- The contract declares three causes: exit, fault, and unhealthy. It omits
+  timeout and peer death because no mechanism produces them. Which cause does a
+  detection of [entry 38](38-lifecycle-qos-contracts.md) record?
+- What acts when an instance exhausts its bound? The contract records one
+  terminal state for the graph and names no actor.
+- Health dependencies gate the first spawn. Does the dependency graph also
+  order restarts? Entry 38 owns the reaction of a dependent.
+- Parameter values and the last terminal cause persist per instance. How does a
+  composition declare other state that a restart keeps, such as a calibration
+  of [entry 37](37-hardware-services.md)?
+- What does a caller observe for a request in flight to an instance that
+  restarts? The fabric emits `peerDead` today.
+- What holds an actuator while its controller restarts? The command lease of
+  [entry 36](36-safety-envelope.md) is one candidate.
+- Does a restart charge an account of the supervisor?
+  [Entry 25](25-resource-accounts.md) owns the account.

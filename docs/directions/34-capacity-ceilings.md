@@ -1,5 +1,11 @@
 # 34. Root capacity ceilings: threads and cores
 
+| | |
+| --- | --- |
+| Route | runtime |
+| Depends on | a named workload and target for SMP; the [MCS proposal](../decisions/mcs-cpu-budgets.md) when one change couples SMP with MCS |
+| Enables | components with more than two threads; children that execute at the same time on several cores |
+
 ## Motivation
 
 A workload can fit its memory budget yet require more blocking-IPC concurrency

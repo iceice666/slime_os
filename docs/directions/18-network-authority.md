@@ -2,49 +2,44 @@
 
 | | |
 | --- | --- |
-| Route | hardware |
-| Depends on | [Hardware H6 networking](../plans/framework-hardware.md#slice-acceptance); the capability-matrix horizon tracks the NetworkDestination object shape |
-| Enables | manifest-auditable exfiltration surface — particularly for agent components |
+| Route | safety |
+| Current owner | [Network service](../architecture/network-service.md#boundary) |
+| Enables | an audit of every remote that a robot component can reach |
 
 ## Motivation
 
-Network access is a capability to explicit endpoints declared by the
-generation, making the exfiltration surface auditable in the manifest.
-This is the agent-safety network story: an agent component's reachable
-destinations are enumerated in the same document as every other grant,
-so "where can this agent send data" is a static question with a
-checkable answer — not a property of runtime socket calls.
+[`contracts/network-destination/v1/`](../../contracts/network-destination/v1/schema.zt)
+gives each holder exact destinations. An entry names one transport, one address
+or bounded DNS name, and one port. It carries four independent rights: connect,
+send, receive, and listen. The format cannot represent a wildcard. Each entry
+also carries its budgets. `network-application/v5` declares listener rows, and
+the service resolves names under a separate resolver authority.
 
-## Design sketch
+That contract answers the four questions this entry once asked: wildcards, DNS,
+inbound authority, and budgets.
 
-A NetworkDestination object identifies a declared remote — the
-horizon's candidate shape is (protocol, address, port) — and rights
-split CONNECT / SEND / RECV / LISTEN so, e.g., a component may receive
-from a destination without initiating toward it. The generation
-manifest lists every reachable destination per component; wildcards are
-the design pressure point (an update-check destination is a stable
-endpoint, but model-provider endpoints change), and each wildcard form
-weakens the audit story proportionally.
-
-Enforcement mirrors the block device: the network service is a
-userspace component, and the kernel gates creation of channel endpoints
-to it — a component without the destination capability cannot address
-traffic there. DNS is a destination too (resolution is itself an
-information flow), so the amendment must decide whether name resolution
-is a separate object kind.
-
-Audit composition: entries [9](09-grant-graph-introspection.md) and
-[1](01-authority-diff-gate.md) extend for free — destination changes
-across generations appear in the authority diff, and exfiltration
-reachability is a query.
+A robot puts new pressure on the exact form. Its peers are an operator station,
+a ROS 2 graph, and a fleet service. This entry keeps the questions that those
+peers raise.
 
 ## Open questions
 
-- Wildcards: are patterns (domain suffixes, port ranges) expressible,
-  and how are they audited — expanded at build time or carried as
-  pattern grants?
-- Is DNS resolution a distinct object kind with its own rights?
-- Inbound authority: does LISTEN on a declared local endpoint follow
-  the same object shape, and who declares exposure?
-- Per-destination budgets (rate, byte counts) — inside this row, or
-  deferred to [entry 25](25-resource-accounts.md)-style accounts?
+- An exact row needs the address of the peer at build time. An operator station
+  on a DHCP network has no fixed address. Does each address need a new
+  generation, or does a bounded pattern return?
+- Zenoh scouting uses a UDP multicast group, and the service refuses it
+  ([scouting](../architecture/zenoh-transport.md#scouting)). Does discovery get
+  a destination form, or does a generation name every peer?
+- A destination row bounds the first TCP peer. A Zenoh router forwards beyond
+  that peer. What bounds the parties that receive a sample past the router?
+- A row names an address. Which mechanism authenticates the peer at that
+  address? [A5](../plans/authority-and-trust.md#a5-acceptance) plans remote
+  typed endpoints.
+- [Entry 36](36-safety-envelope.md) gives an operator stop authority. Which
+  declaration states that a network peer carries it?
+- Do destination rows appear in the authority diff of
+  [entry 1](01-authority-diff-gate.md) and the reachability query of
+  [entry 9](09-grant-graph-introspection.md)?
+- The budgets of an entry bound counts and bytes. None is a rate. Does a
+  teleoperation link need a rate, and does [entry 25](25-resource-accounts.md)
+  own it?

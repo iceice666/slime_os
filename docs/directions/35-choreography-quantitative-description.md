@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Route | development |
+| Route | composition |
 | Depends on | a typed contract for native endpoint messages (open question 1) |
 | Enables | one authored form for a composition, in-tree or out-of-tree; generated protocol bindings in the component SDK; a protocol model that [entry 7](07-schema-interposition.md) can check a trace against |
 

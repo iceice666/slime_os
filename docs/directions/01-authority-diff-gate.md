@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Route | authority |
+| Route | safety |
 | Enables | [entry 27](27-policy-carrying-generations.md) (its CI gate becomes a boot gate) |
 
 ## Motivation
@@ -43,7 +43,8 @@ manifest in format v2, which this consumes.
 ## Open questions
 
 - Is the sign-off artifact a file in the repo, or metadata attached to the
-  generation object (and later covered by entry 23's provenance)?
+  generation object (and later covered by
+  [D3's detached build provenance](../plans/native-development.md#detached-provenance-design))?
 - How are renamed components matched across generations — by manifest
   identity only, or is a rename itself a flagged event?
 - Should removal of rights also require sign-off when it could break a

@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Route | lifecycle |
+| Route | parked |
 | Depends on | [Hardware H8](../plans/framework-hardware.md#slice-acceptance) supplies display/compositor/input for a graphical chooser |
 | Enables | user-driven authority granting without ambient access; graphical and non-file generalizations beyond M6.6 |
 

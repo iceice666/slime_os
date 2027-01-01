@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Route | updates |
+| Route | deployment |
 | Enables | unattended regression localization over the update history |
 
 ## Motivation

@@ -2,51 +2,55 @@
 
 | | |
 | --- | --- |
-| Route | determinism |
-| Depends on | [D3 deterministic-component authority](../plans/native-development.md#deterministic-component-authority) (capability-matrix amendment for clock/entropy objects) |
-| Enables | flake-free rollback/health CI; completes QEMU's tier-0 role as the deterministic verification platform |
+| Route | verification |
+| Current owner | [Clock and timers](../architecture/runtime-authority.md#clock-and-timers) and the [typed data fabric](../architecture/typed-data-fabric.md#time-qos-visibility-and-recording) |
+| Depends on | [entry 37](37-hardware-services.md) for a simulated device; [entry 11](11-flight-recorder-replay.md) for a recorded input |
+| Related plan | [D3 deterministic-component authority](../plans/native-development.md#deterministic-component-authority) |
+| Enables | CI runs of a robot composition that repeat |
 
 ## Motivation
 
-[D3 deterministic-component authority](../plans/native-development.md#deterministic-component-authority)
-is promoted work; [entry 11](11-flight-recorder-replay.md) remains parked. Their
-composition is the payoff: a test generation binds clock and entropy to
-virtual fixtures so the full boot-and-health-check run is
-byte-deterministic in CI. Flaky rollback and health scenarios become
-impossible — a health timeout fires because the fixture clock advanced
-past the declared deadline, not because CI was slow that day.
+A test generation replaces time and entropy by declaration:
 
-## Design sketch
+- [`contracts/clock-authority/v2/`](../../contracts/clock-authority/v2/schema.zt)
+  declares simulated-read and simulated-advance authority per holder.
+- [`contracts/fabric-time/v1/`](../../contracts/fabric-time/v1/schema.zt) lets
+  one capability-routed sender advance the clock of a fabric instance.
+- [`contracts/entropy-authority/v1/`](../../contracts/entropy-authority/v1/schema.zt)
+  declares a seeded holder. Its stream is a function of its seed and name.
 
-A test generation is a normal generation whose manifest binds the
-fixture implementations: a virtual clock object advanced by the test
-harness, a seeded entropy stream. Because fixture and hardware implement
-the same rights (D3's authority design), the components under test are
-identical bytes — only the manifest wiring differs, and that difference
-is itself auditable manifest data.
+`just sel4_fabric_aggregate_check` compares semantic records per participant.
+It does not compare serial bytes.
 
-Determinism claim: two CI runs of the same test generation produce
-byte-identical console and health-transition traces. This requires the
-fixture clock to drive everything the health path observes — timeouts,
-attempt deadlines — so the harness, not wall time, decides when the
-pending generation is declared failed. QEMU remains the platform; the
-claim is about the software stack inside it.
+Those mechanisms answer two questions this entry once asked. A declared holder
+advances time. The compared artifact is a typed record.
 
-Residual nondeterminism lives below the rights line: timer IRQ timing,
-scheduler interleaving. The entry's scope decision is whether
-IPC-order determinism suffices (components observe the same message
-sequence) or whether instruction-level determinism is claimed. The
-former is the pragmatic target; the latter belongs to a different
-project.
+One limit applies. A component reads the monotonic counter without authority
+([decision](../decisions/ambient-clock-reads.md)). A determinism claim rests on
+the recording policy, not on a missing clock right.
+
+This entry keeps the step from a deterministic test composition to a hermetic
+run of a robot composition.
 
 ## Open questions
 
-- Which health scenarios genuinely need fixture time — attempt
-  consumption is durable-state driven, but health timeouts are
-  wall-clock driven today [INFERENCE: from the timeout's role in M5.6
-  fault classification].
-- Does the fixture clock need a capability of its own (who may advance
-  time — the harness only)?
-- Console trace as the determinism oracle: is the serial log stable
-  enough to be the compared artifact, or should the health-transition
-  trace be a structured object instead?
+- Does a test generation run the same component bytes as the product
+  generation? The claim needs every difference in the system spec and none in a
+  component.
+- A test generation needs a simulated device. Does a simulator implement the
+  class contract of entry 37, or does a recorded source of entry 11 feed the
+  route?
+- Which component advances time when a simulator runs outside the robot? ROS 2
+  publishes simulated time on `/clock`, and a node with `use_sim_time` follows
+  it. Does a bridge convert `/clock` to `TimeAdvance`?
+- A robot composition exchanges data with ROS 2 peers. Does a hermetic run
+  replace each peer with a recorded session?
+- Which health and rollback scenarios of a generation read time? A hermetic run
+  must feed each one simulated time.
+- Which fields of a robot run are exempt from equality? The aggregate gate
+  exempts arrival ordinals and sampled high-water counters today.
+
+## References
+
+- [Clock and Time](https://design.ros2.org/articles/clock_and_time.html), ROS 2
+  design article.
