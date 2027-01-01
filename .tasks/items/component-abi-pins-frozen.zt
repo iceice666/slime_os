@@ -5,6 +5,7 @@ item :: s.Item = (h.task "01a2d142-112d-7134-918b-7b491b1f5be3" "component-abi-p
   "No composition gains a slot pin that a component's source demands"
   "A slot pin with reason componentAbi says that the source of a component compiles the slot number. The compositions and the reference fixture hold 435 of them. RESOLVE_BINDING finds a grant by name and needs no pin, but no check stops a new one. Each new pin is one more that the component authoring plan must remove.")
   with {
+    intent = #active;
     owns = {
       "contracts/generation-manifest/v1/README.md";
     };
