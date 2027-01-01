@@ -7,7 +7,7 @@
 
 Every Zenoh participant embeds the whole stack. `ros2-demo-publisher` and `ros2-demo-subscriber` each link the codec, the session and the link (`zenoh_profile0`, `zenoh_link`, `zenoh_node`). Each needs its own network authority. The publisher holds a destination row in `network-application/v3`, and the subscriber holds a listener row. Two nodes need two stacks and, over a real NIC, two TCP connections. A third component cannot publish or subscribe without its own stack and its own network right.
 
-The [typed data fabric](../architecture/typed-data-fabric.md) already moves samples between local components. The owner decided that the Zenoh service does not depend on the fabric. Where the two overlap, the service may replace the fabric. This record plans no bridge to it.
+The [typed data fabric](../architecture/typed-data-fabric.md) already moves samples between local components. The owner decided that the Zenoh service does not depend on the fabric. The fabric stays the carrier of local streams, because it works without a network. This record plans no bridge between the two.
 
 ## Decision
 
