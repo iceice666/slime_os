@@ -77,6 +77,15 @@ def zenoh_environment(manifest: dict) -> dict[str, str]:
         "SLIME_ZENOH_ROWS": len(manifest.get("zenohGrants") or []),
         "SLIME_ZENOH_PAYLOAD": declared.get("sampleBytes"),
     }
+    # The link figures are optional: a service instance that declares none is built with the defaults of its link.
+    link = instance.get("zenohLink")
+    if isinstance(link, dict):
+        counts.update({
+            "SLIME_ZENOH_BATCH": link.get("batchBytes"),
+            "SLIME_ZENOH_KEYS": link.get("maxKeys"),
+            "SLIME_ZENOH_SUBSCRIBERS": link.get("maxSubscribers"),
+            "SLIME_ZENOH_TIMEOUT": link.get("reassemblyTimeoutMs"),
+        })
     for knob, count in counts.items():
         if isinstance(count, bool) or not isinstance(count, int) or count <= 0:
             fail(f"{knob}: the manifest gives {count!r}, which is not a positive integer")

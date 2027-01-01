@@ -305,6 +305,14 @@ SystemZenohLimits :: type {
   stackBytes : Int;
 };
 
+-- The link figures of the Zenoh service, as `ZenohLinkEntry`. Only the instance named `zenoh-service` may declare them.
+SystemZenohLink :: type {
+  batchBytes : Int;
+  maxKeys : Int;
+  maxSubscribers : Int;
+  reassemblyTimeoutMs : Int;
+};
+
 -- Application bindings and exact local listener policy, distinct from remote destinations.
 SystemNetworkApplication :: type {
   holder : Text;
@@ -547,6 +555,7 @@ SystemInstance :: type {
   health? : Text;
   lifetime? : Text;
   zenohLimits? : SystemZenohLimits;
+  zenohLink? : SystemZenohLink;
   dependencies? : List Text;
   bufferBytePages? : Int;
   bufferCount? : Int;
@@ -707,6 +716,7 @@ FromData @SystemNetworkApplication :: derive
 FromData @SystemEntropyAuthority :: derive
 FromData @SystemZenohGrant :: derive
 FromData @SystemZenohLimits :: derive
+FromData @SystemZenohLink :: derive
 FromData @SystemBlockRingAuthority :: derive
 FromData @SystemWaitSetSource :: derive
 FromData @SystemSchedulingClassBand :: derive
@@ -816,6 +826,7 @@ decodeSystemSpec :: Data -> Validation DecodeIssue SystemSpec
   SystemEntropyAuthority =;
   SystemZenohGrant =;
   SystemZenohLimits =;
+  SystemZenohLink =;
   SystemBlockRingAuthority =;
   SystemWaitSetSource =;
   SystemSchedulingClassBand =;

@@ -20,7 +20,9 @@ use slime_components::network_io::{
 };
 use slime_components::tick_clock::TickClock;
 use slime_components::zenoh_link::LinkOf;
-use slime_components::zenoh_link_limits_v3::{LinkLimits, service};
+use slime_components::zenoh_link_limits_v3::{
+    DEFAULT_FIGURES, LinkFigures, LinkLimits, service_with,
+};
 use slime_components::zenoh_node::{self as node, Connection, Stream};
 use slime_components::zenoh_profile0::session::{Config, Role};
 use slime_components::zenoh_service::Core;
@@ -46,8 +48,30 @@ pub const HOLDERS: usize = count(option_env!("SLIME_ZENOH_HOLDERS"), 4);
 pub const ROWS: usize = count(option_env!("SLIME_ZENOH_ROWS"), 6);
 pub const SLOTS: usize = 4;
 pub const PAYLOAD: usize = count(option_env!("SLIME_ZENOH_PAYLOAD"), 8176);
-/// The link the service builds, for the sample size it was built for.
-const SERVICE: LinkLimits = service(PAYLOAD as u64);
+/// The link figures the service was built for: the batch its link announces, the keys and the subscribers of the peer its session
+/// holds, and the reassembly timeout. A build the manifest gives none uses the defaults.
+const FIGURES: LinkFigures = LinkFigures {
+    batch_bytes: count(
+        option_env!("SLIME_ZENOH_BATCH"),
+        DEFAULT_FIGURES.batch_bytes,
+    ),
+    max_keys: count(option_env!("SLIME_ZENOH_KEYS"), DEFAULT_FIGURES.max_keys),
+    max_subscribers: count(
+        option_env!("SLIME_ZENOH_SUBSCRIBERS"),
+        DEFAULT_FIGURES.max_subscribers,
+    ),
+    reassembly_timeout_ms: count(
+        option_env!("SLIME_ZENOH_TIMEOUT"),
+        DEFAULT_FIGURES.reassembly_timeout_ms as usize,
+    ) as u64,
+};
+/// The parameters of the `Link` type: its batch, its key aliases, and the subscribers of its session, which are those of the peer and
+/// the three of its own.
+const BATCH: usize = FIGURES.batch_bytes;
+const ALIASES: usize = FIGURES.max_keys;
+const SUBSCRIBERS: usize = FIGURES.max_subscribers + 3;
+/// The link the service builds, for the sample size and the figures it was built for.
+const SERVICE: LinkLimits = service_with(PAYLOAD as u64, FIGURES);
 const STACK_BYTES: u32 = 65536;
 
 /// The count a build was given, or `default` when it was given none. The image builder sets the variable from the manifest. A
@@ -98,7 +122,7 @@ static mut HEAP: [u8; HEAP_BYTES] = [0; HEAP_BYTES];
 static mut STAGES: [[u8; STAGE_BYTES]; HOLDERS] = [[0; STAGE_BYTES]; HOLDERS];
 
 type Holders<'k> = Core<'k, HOLDERS, SLOTS, ROWS>;
-pub type Link<'a, 'b> = LinkOf<Stream<Wire<'a, 'b>>, 2048, 2, 5, 129, 0, 8, 4>;
+pub type Link<'a, 'b> = LinkOf<Stream<Wire<'a, 'b>>, BATCH, ALIASES, SUBSCRIBERS, 129, 0, 8, 4>;
 
 /// One connection of the network service, driven without blocking.
 pub struct Wire<'a, 'b> {

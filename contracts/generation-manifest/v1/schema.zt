@@ -112,6 +112,9 @@ Instance :: type {
   -- that declares them without it. They sit here because each optional field of `GenerationManifest` multiplies the memory
   -- the schema check needs.
   zenohLimits? : ZenohLimitsEntry;
+  -- The link figures the Zenoh service builds its session from. Only the instance named `zenoh-service` carries them, and
+  -- they are optional: a service built without them uses the figures it was built with.
+  zenohLink? : ZenohLinkEntry;
   bindings : List InstanceBinding;
   -- Scheduling priority for this instance's initial thread.
   --
@@ -327,6 +330,16 @@ ZenohLimitsEntry :: type {
   keyBytes : Int;
   localSubscriptions : Int;
   stackBytes : Int;
+};
+
+-- The link figures of the Zenoh service: the batch its link announces, the keys and the subscribers of the peer its session
+-- holds, and how long a message being joined waits for its next fragment. They are build inputs of the component and are
+-- not part of `contracts/zenoh-service-limits/v1`.
+ZenohLinkEntry :: type {
+  batchBytes : Int;
+  maxKeys : Int;
+  maxSubscribers : Int;
+  reassemblyTimeoutMs : Int;
 };
 
 -- Zenoh service grant row: one holder, one exact Zenoh key, and the rights to
@@ -803,6 +816,7 @@ FromData @NetworkApplicationEntry :: derive
 FromData @EntropyAuthorityEntry :: derive
 FromData @ZenohGrantEntry :: derive
 FromData @ZenohLimitsEntry :: derive
+FromData @ZenohLinkEntry :: derive
 FromData @BlockRingAuthorityEntry :: derive
 FromData @FabricProfileInterposition :: derive
 FromData @FabricProfile :: derive
@@ -842,6 +856,7 @@ decodeManifest :: Data -> Validation DecodeIssue GenerationManifest
   EntropyAuthorityEntry =;
   ZenohGrantEntry =;
   ZenohLimitsEntry =;
+  ZenohLinkEntry =;
   BlockRingAuthorityEntry =;
   ClockAuthorityEntry =;
   SchedulingClassBand =;
