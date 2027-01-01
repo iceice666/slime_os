@@ -1,8 +1,9 @@
 # Component authoring and communication
 
 This plan owns the design that gives a component author named ports and typed protocols in place of capability slots.
-It also owns the scope of the first Suyu release. Nothing here is implemented, and no work item exists yet. The counts
-are from commit `52611ed84` on 2027-01-01. Measure again before you write a work item from this page.
+It also owns the scope of the first Suyu release. No port, session, connection or Suyu compiler is implemented.
+The [order of work](#order-of-work) names the work items that exist. The counts are from commit `52611ed84` on
+2027-01-01. Measure again before you write a work item from this page.
 
 ## Conclusion
 
@@ -270,6 +271,9 @@ The compiler gets its own area under `specs/`.
 | 5 | Add component spec version 2 with ports, and connections with a carrier in the system spec. | The derived version 1 system spec of a converted composition equals the committed bytes. One ELF publishes over the fabric in one composition and over Zenoh in another. |
 | 6 | Write the first Suyu release and the same holder in Suyu. | The Suyu ELF replaces the Rust ELF with no change to the composition except the component it names. |
 | 7 | Describe one robot leg: three joints, one sensor, a stop and a lost device. | The host check refuses a second owner of a joint, and a start before the leg is ready. |
+
+Two work items exist. The item `component-abi-pins-frozen` holds the slot pins of step 1. The item `port-names` holds
+step 2. The other steps have none, and neither has the rest of step 1.
 
 Steps 1 to 5 need no Suyu. The parts of Suyu that use no session can start at any time. The session checker starts after
 step 3 fixes the session form. Step 7 supplies the composition that open question 7 of entry 35 asks for.
