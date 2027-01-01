@@ -1,0 +1,30 @@
+s ::= import "./schema.zt";
+h ::= import "./helpers.zt";
+
+item :: s.Item = (h.bug "01a2c7f1-a1a2-7071-9503-017db200237d" "replay-import-refusal" "planes-runtime"
+  "The replay plane no longer reaches the refusal of an unrecorded import"
+  "The recorder offers the replayer an unrecorded capability and exits. Since 20fd4329, the root releases the exports of a task that retires. The replayer imports only after a long idle wait, so it finds no export. The root refuses it for that reason and never applies the recording rule. `replay_check` fails on main, and so do `root_diagnostic_volume_check` and `clock_direct_read_check`, which run it. The evidence branch holds no passing record of either target after 2026-11-24.")
+  with {
+    owns = { "components/testkit/replay-probe/src/main.rs"; };
+    nonGoals = {
+      h.nonGoal "The release of a retired task's exports. The root keeps that rule." h.agentDefault;
+      h.nonGoal "The checker of the replay plane. It already asserts the refusal, and this item does not change it." h.agentDefault;
+      h.nonGoal "The printer of the root's line. The serial log names no printer, so a reviewer must read that the probe does not print it." h.agentDefault;
+      h.nonGoal "A second import by the replayer. The checker finds one ordered sequence and does not count the lines." h.agentDefault;
+    };
+    requirements = {
+      h.req "unrecorded-import-refused-by-the-rule"
+        "In each of the two `sel4-replay` boots, the root prints `SLIME_RECORD refused import` with `kind=endpoint rights=0x2 class=unrecorded-source`. It prints that line after the recorder prints `offered unrecorded=1 status=0` and before the replayer prints `unrecorded import refused status=1 expected=1`."
+        { "replay_check"; };
+    };
+    acceptance = { h.observed "replay_check"; };
+    decisions = {
+      h.decided "offer-before-the-stream"
+        "The recorder offers the capability before it streams the recording. The replayer tries the import when it receives the first record."
+        "the recorder blocks in the stream until the replayer has received every record, so the export is live at the import; one alternative keeps an export alive after its sender retires, which changes the root"
+        (h.acceptedDefault "The author's question of 2026-12-30 on the repair of replay_check")
+        { "unrecorded-import-refused-by-the-rule"; };
+    };
+  };
+
+item
