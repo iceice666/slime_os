@@ -82,7 +82,7 @@ FACTS: tuple[facts.Fact, ...] = (
     ("lib-subscribers-follow", LIB, r"^\s*max_subscribers: figures\.max_subscribers,$", "        max_subscribers: figures.max_subscribers,"),
     ("lib-timeout-follows", LIB, r"^\s*reassembly_timeout_ms: figures\.reassembly_timeout_ms,$",
      "        reassembly_timeout_ms: figures.reassembly_timeout_ms,"),
-    ("spec-carries-link", SPEC_PY, r'"zenohLimits", "zenohLink"\):', '        for field in ("priority", "extraThreads", "workerPriority", "zenohLimits", "zenohLink"):'),
+    ("spec-carries-link", SPEC_PY, r'"zenohLimits", "zenohLink"(?:, "zenohIdentity")?\):', '        for field in ("priority", "extraThreads", "workerPriority", "zenohLimits", "zenohLink"):'),
     ("manifest-schema-link", MANIFEST_SCHEMA, r"^  zenohLink\? : ZenohLinkEntry;$", "  zenohLink? : ZenohLinkEntry;"),
     ("spec-schema-link", SPEC_SCHEMA, r"^  zenohLink\? : SystemZenohLink;$", "  zenohLink? : SystemZenohLink;"),
     ("manifest-link-record", MANIFEST_SCHEMA,
