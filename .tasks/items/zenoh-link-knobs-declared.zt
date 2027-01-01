@@ -1,0 +1,47 @@
+s ::= import "./schema.zt";
+h ::= import "./helpers.zt";
+
+item :: s.Item = (h.task "01a2d0f9-9107-73cc-9ee6-b91a194e12e3" "zenoh-link-knobs-declared" "zenoh-service-core"
+  "The aggregate check classifies the Zenoh link knobs as closure-declared"
+  "`check-system-image-aggregate.py` classifies `SLIME_ZENOH_BATCH`, `SLIME_ZENOH_KEYS`, `SLIME_ZENOH_SUBSCRIBERS` and `SLIME_ZENOH_TIMEOUT` in the set `PENDING_FIRST_READ`, so that the builder could read them before any build script quoted them. The builder of `zenoh-service-link-figures` now quotes them, so the names move into `CLOSURE_DECLARED` and the set is deleted. `zenoh-service-link-figures` stated that the set exists and holds the four names, and it did not restate that the check refuses a closure-declared name the closure builder never quotes. This item supersedes that requirement and states the refusal again. It also fixes the layout bounds of `zenoh_limits_exam.py` for the two instance records at the counts they hold with the `zenohLink` field, which the planning pull request of `zenoh-service-link-figures` left as a set of two counts while the schema change was in flight.")
+  with {
+    depends = { "01a2d0a0-7d2f-71e7-95ce-85b40718c95c"; };
+    supersedes = { "01a2d0a0-7d2f-71e7-95ce-85b40718c95c/the-pending-set-holds-the-link-knobs"; };
+    owns = {
+      "scripts/check/check-system-image-aggregate.py";
+      "scripts/lib/zenoh_limits_exam.py";
+    };
+    nonGoals = {
+      h.nonGoal "A change to the builder, the knob list of `components/build-support`, `main.rs` or either schema. `zenoh-service-link-figures` owns them and is on main." h.agentDefault;
+      h.nonGoal "The other classes and the other controls of the aggregate check. They keep their names and their members." h.agentDefault;
+      h.nonGoal "The optional-field bounds of `GenerationManifest` and `SystemSpec`, and the count of the cases and controls of the `limits` slice. Only the two instance bounds change, from a set of two counts to one count." h.agentDefault;
+      h.nonGoal "The code of `zenoh_limits_exam.py` that accepts a set of counts for a bound. It stays, so a record that gains a field in a later change can use it." h.agentDefault;
+    };
+    requirements = {
+      h.req "the-seven-names-are-closure-declared"
+        "`SLIME_ZENOH_HOLDERS`, `SLIME_ZENOH_ROWS`, `SLIME_ZENOH_PAYLOAD`, `SLIME_ZENOH_BATCH`, `SLIME_ZENOH_KEYS`, `SLIME_ZENOH_SUBSCRIBERS` and `SLIME_ZENOH_TIMEOUT` are in `CLOSURE_DECLARED` of `check-system-image-aggregate.py`, and no other class holds them. The set `PENDING_FIRST_READ` does not exist. This restates what `zenoh-payload-declared` kept true for the first three names and adds the four link names."
+        { "system_image_closure_aggregate_check"; };
+      h.req "the-check-refuses-an-unread-or-unquoted-name"
+        "The check refuses a closure-declared name that the closure builder never quotes, and it refuses a classified name that no build script reads. With the builder of `zenoh-service-link-figures` on main it passes, and without it the check names the link knobs as read by no build script."
+        { "system_image_closure_aggregate_check"; };
+      h.req "the-instance-bounds-hold-one-count"
+        "`zenoh_limits_exam.py` bounds the optional fields of `Instance` of the generation manifest at 6 and of `SystemInstance` of the system spec at 15, each as one count, and refuses a record that declares another number. The count of the cases, the refusals and the controls of the `limits` slice does not change."
+        { "zenoh_service_limits_check"; };
+    };
+    acceptance = {
+      h.observed "system_image_closure_aggregate_check";
+      h.observedWhere "zenoh_service_limits_check" {
+        h.count "casesObserved" 36;
+        h.count "negativeControlsRefused" 113;
+      };
+    };
+    decisions = {
+      h.decided "a-new-item-that-supersedes-the-pending-requirement"
+        "A new item owns the change and supersedes the requirement of `zenoh-service-link-figures` that says the set holds the four link knobs."
+        "the aggregate check and the limits exam grade promises, and a grader of a promise changes only from a new item (V4). The requirement `the-pending-set-holds-the-link-knobs` states the set this change deletes, so it is superseded and not left to turn false. The route is the one the human chose for the two count knobs and for the payload knob"
+        h.agentDefault
+        { "the-seven-names-are-closure-declared"; };
+    };
+  };
+
+item
