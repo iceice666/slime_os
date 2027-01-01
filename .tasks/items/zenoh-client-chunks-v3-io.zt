@@ -42,13 +42,13 @@ item :: s.Item = (h.task "01a2d2b4-f435-76f5-b47f-d74b64f5e81e" "zenoh-client-ch
         "A publication of 0, 1, 4080, 4081, 8176, 8177, 12272 and 16368 bytes writes 1, 1, 1, 2, 2, 3, 3 and 4 requests. Each is the 32 bytes that the version 3 layout gives, with the same row, sequence and total and the chunk index 0, 1, 2 and 3 in order. Chunk 0 names the data page for at most 4080 payload bytes and a later chunk for at most 4096."
         { "zenoh_service_client_v3_io_check"; };
       h.req "a-take-is-a-request-for-each-chunk"
-        "A take into a buffer of 65536 bytes returns samples of 4, 4080, 4081, 8176, 8177, 12272 and 16368 bytes with their row, sequence, timestamp and payload, in 1, 1, 2, 2, 3, 3 and 4 requests. The first chunk asks for the 16-byte header and at most 4080 payload bytes. Each later chunk asks for at most 4096 bytes, and the payload starts at the first byte of the data page."
+        "A take into a buffer of 65536 bytes returns samples of 4, 4080, 4081, 8176, 8177, 12272 and 16368 bytes with their row, sequence, timestamp and payload, in 1, 1, 2, 2, 3, 3 and 4 requests. The first chunk asks for the 16-byte header and at most 4080 payload bytes. Each later chunk asks for the bytes the buffer still holds, at most 4096, and the payload starts at the first byte of the data page. A take of 5000 bytes into a buffer of 5000 bytes asks for 920 bytes in its second chunk."
         { "zenoh_service_client_v3_io_check"; };
       h.req "a-refusal-stops-the-sample"
         "A service refusal of a first chunk or a second chunk of a publication returns that status, sends no later chunk and leaves the session usable. A take that the service refuses as too large returns no sample and leaves the session usable."
         { "zenoh_service_client_v3_io_check"; };
       h.req "an-answer-outside-the-protocol-poisons"
-        "Ten answers to a chunk of a publication and twenty answers to a chunk of a take are each refused as malformed. They include the more flag where it does not belong, on a middle chunk and on the last, a chunk index the request did not name, a repeated index, a length that changes between chunks, a transfer that does not match, and a version or magic that is wrong."
+        "Ten answers to a chunk of a publication and twenty answers to a chunk of a take are each refused as malformed. They include a more flag that is missing on a first or middle chunk or set on the last, a chunk index the request did not name, a repeated index, a length that changes between chunks, a transfer that does not match, and a version or magic that is wrong."
         { "zenoh_service_client_v3_io_check"; };
       h.req "an-outside-request-is-refused"
         "A publication on a row the holder lacks, a payload above what the chunk and total fields carry, and a take buffer above it are each refused before any request is written. A take into a buffer of 65536 bytes is accepted."
@@ -60,13 +60,13 @@ item :: s.Item = (h.task "01a2d2b4-f435-76f5-b47f-d74b64f5e81e" "zenoh-client-ch
         "`components/lib/src/lib.rs` holds the export of the adapter once, directly under the `component-runtime` feature attribute. Fifteen corrupted files are each refused."
         { "zenoh_service_client_v3_io_check"; };
       h.req "controls-are-refused"
-        "The judge refuses 383 corruptions before it runs any Rust. They are 355 transcript edits, 5 chunk edits, 5 corrupted request layouts, 15 corrupted exports and 3 edited sizes of the schema."
+        "The judge refuses 393 corruptions before it runs any Rust. They are 365 transcript edits, 5 chunk edits, 5 corrupted request layouts, 15 corrupted exports and 3 edited sizes of the schema."
         { "zenoh_service_client_v3_io_check"; };
     };
     acceptance = {
       h.observedWhere "zenoh_service_client_v3_io_check" {
-        h.count "casesObserved" 174;
-        h.count "negativeControlsRefused" 383;
+        h.count "casesObserved" 179;
+        h.count "negativeControlsRefused" 393;
       };
     };
   };

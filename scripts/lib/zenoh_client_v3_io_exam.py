@@ -40,6 +40,8 @@ LATER_CHUNK = 4096
 # every sample a case moves, so a take is never refused for its buffer.
 FULL_BUFFER = 65536
 SMALL_BUFFER = 16
+# A buffer exactly as long as its sample: the last chunk asks for the bytes the buffer still holds, 920, and not 4096.
+TIGHT_SIZE = 5000
 
 DIRECTION_NONE, DIRECTION_DEVICE_READ, DIRECTION_DEVICE_WRITE = 0, 1, 2
 DATA_BUFFER, DATA_LEASE = 3, 4
@@ -202,6 +204,7 @@ def good_lines(text: str | None = None) -> list[str]:
     for size in TAKE_SIZES:
         out.extend(_take_lines(size, FULL_BUFFER, "full-buffer", text))
     out.extend(_take_lines(4, SMALL_BUFFER, "small-buffer", text))
+    out.extend(_take_lines(TIGHT_SIZE, TIGHT_SIZE, "tight-buffer", text))
     out.append(f"clientv3io take loss {LOSS} requests 1")
     out.append("clientv3io take none requests 1")
     out.append(f"clientv3io take stopped too-large {STATUS_TOO_LARGE} item none requests 1 usable")
@@ -469,5 +472,5 @@ def size_controls() -> int:
     return refused
 
 
-PINNED_CASES = 174
-PINNED_CONTROLS = 383
+PINNED_CASES = 179
+PINNED_CONTROLS = 393
