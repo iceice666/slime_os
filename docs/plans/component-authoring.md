@@ -73,13 +73,18 @@ authored text. The work item for system specs must record this change.
 ### Resolution at run time
 
 `RESOLVE_BINDING` already maps a name to a slot of the caller. It has separate name spaces, for example
-`notification:` and `minted:`. A `port:` name space joins them. The generation carries a table with a holder, a port
-and a grant in each row. The root searches only the rows of the authenticated caller.
+`notification:` and `minted:`. A `port:` name space joins them.
+
+The root resolves `port:<name>` to the grant `<instance>-<name>` among the bindings of the authenticated caller. For the
+instance `alpha`, `port:zenoh-control` is the grant `alpha-zenoh-control`. 240 of the 406 endpoint grants in the system
+specs already start with the instance name of one of their two holders. The rule needs no new boot format.
 
 The `kind:` name space already finds a capability without a grant name. It cannot tell two endpoints with equal rights
 apart, so it does not replace ports.
 
-A server port can have many clients. Its resolution returns one peer for each row, in a deterministic order.
+The rule has one limit. A server port with many clients has one grant for each client, and each grant starts with the
+name of the client. The server keeps its current roster until step 5. If step 5 needs a table of holders, ports and
+grants, that table can answer the same `port:` name, and no component changes.
 
 ## Sessions
 
@@ -272,7 +277,8 @@ part of the current format needs a new version.
   Steps 3 to 5 carry most of this cost.
 - **Zenoh work in progress.** `zenoh-service-client/v3` has open items. Step 3 starts after they land, or the two
   changes conflict in one adapter.
-- **A boot format changes in step 2.** The port table is a new resource object, and the root reads it.
+- **The naming rule is implicit in step 2.** No check relates a port to a grant name until step 5 derives the grants. A
+  port with no grant fails when the component starts.
 - **Two forms exist for a time.** Unconverted components keep slots and grant names. A converted composition must not
   mix both forms for one connection.
 
@@ -284,6 +290,7 @@ The owner made these choices on 2027-01-01:
 2. The first Suyu release emits an ELF.
 3. Suyu lives in this repository.
 4. Calls and operations become forms of a session.
+5. The root resolves a port by the naming rule, and the generation gets no port table in step 2.
 
 ## Open decision
 
