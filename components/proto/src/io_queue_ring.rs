@@ -41,7 +41,7 @@
 
 use crate::io_queue::{
     self, COMPLETION_PAYLOAD_BYTES, COMPLETION_SLOT_LEN, OFF_HEADER_COMPLETE_HEAD,
-    OFF_HEADER_COMPLETE_TAIL, OFF_HEADER_DRIVER_STATE, OFF_HEADER_SUBMIT_HEAD,
+    OFF_HEADER_COMPLETE_TAIL, OFF_HEADER_DRIVER_STATE, OFF_HEADER_EPOCH, OFF_HEADER_SUBMIT_HEAD,
     OFF_HEADER_SUBMIT_TAIL, QUEUE_HEADER_LEN, REQUEST_PAYLOAD_BYTES, REQUEST_SLOT_LEN,
     WireCompletionSlot, WireQueueHeader, WireRequestSlot,
 };
@@ -212,6 +212,26 @@ impl<'a> Queue<'a> {
             .unwrap_or_else(|| unreachable!("attach validated the header"))
     }
 
+    /// The fields either party moves after `attach`.
+    ///
+    /// Every operation reads these; the rest of the header is fixed once
+    /// validated, so decoding it again would only repeat work.
+    fn cursors(&self) -> Cursors {
+        let word = |offset: usize| {
+            let mut bytes = [0; 8];
+            bytes.copy_from_slice(&self.bytes[offset..offset + 8]);
+            u64::from_le_bytes(bytes)
+        };
+        Cursors {
+            driver_state: self.driver_state(),
+            epoch: word(OFF_HEADER_EPOCH),
+            submit_head: word(OFF_HEADER_SUBMIT_HEAD),
+            submit_tail: word(OFF_HEADER_SUBMIT_TAIL),
+            complete_head: word(OFF_HEADER_COMPLETE_HEAD),
+            complete_tail: word(OFF_HEADER_COMPLETE_TAIL),
+        }
+    }
+
     fn put_submit_head(&mut self, value: u64) {
         self.bytes[OFF_HEADER_SUBMIT_HEAD..OFF_HEADER_SUBMIT_HEAD + 8]
             .copy_from_slice(&value.to_le_bytes());
@@ -251,12 +271,14 @@ impl<'a> Queue<'a> {
 
     /// The epoch this queue is serving.
     pub fn epoch(&self) -> u64 {
-        self.header().epoch
+        self.cursors().epoch
     }
 
     /// The driver's declared state.
     pub fn driver_state(&self) -> u32 {
-        self.header().driver_state
+        let mut bytes = [0; 4];
+        bytes.copy_from_slice(&self.bytes[OFF_HEADER_DRIVER_STATE..OFF_HEADER_DRIVER_STATE + 4]);
+        u32::from_le_bytes(bytes)
     }
 
     /// Slots per ring, as validated at attach.
@@ -266,13 +288,13 @@ impl<'a> Queue<'a> {
 
     /// Requests submitted but not yet taken by the driver.
     pub fn submitted(&self) -> u64 {
-        let header = self.header();
+        let header = self.cursors();
         header.submit_head - header.submit_tail
     }
 
     /// Completions produced but not yet taken by the client.
     pub fn completions_pending(&self) -> u64 {
-        let header = self.header();
+        let header = self.cursors();
         header.complete_head - header.complete_tail
     }
 
@@ -281,7 +303,7 @@ impl<'a> Queue<'a> {
     /// A resetting or dead driver refuses submissions while still permitting
     /// its client to drain terminal answers.
     pub fn accepting(&self) -> bool {
-        self.header().driver_state == io_queue::DRIVER_ACTIVE
+        self.driver_state() == io_queue::DRIVER_ACTIVE
     }
 
     // -- client half ------------------------------------------------------
@@ -309,7 +331,7 @@ impl<'a> Queue<'a> {
         if payload.len() > REQUEST_PAYLOAD_BYTES {
             return Err(QueueError::TooLarge);
         }
-        let header = self.header();
+        let header = self.cursors();
         if header.driver_state != io_queue::DRIVER_ACTIVE {
             return Err(QueueError::Closed);
         }
@@ -365,7 +387,7 @@ impl<'a> Queue<'a> {
         expected: &Outstanding<N>,
         out: &mut [u8; COMPLETION_PAYLOAD_BYTES],
     ) -> Result<Completion, QueueError> {
-        let header = self.header();
+        let header = self.cursors();
         if header.complete_head == header.complete_tail {
             return Err(QueueError::Empty);
         }
@@ -411,7 +433,7 @@ impl<'a> Queue<'a> {
         out: &mut [u8; REQUEST_PAYLOAD_BYTES],
         mapped_len: u64,
     ) -> Result<Submission, TakeRequestError> {
-        let header = self.header();
+        let header = self.cursors();
         if header.submit_head == header.submit_tail {
             return Err(TakeRequestError {
                 error: QueueError::Empty,
@@ -482,7 +504,7 @@ impl<'a> Queue<'a> {
         if payload.len() > COMPLETION_PAYLOAD_BYTES {
             return Err(QueueError::TooLarge);
         }
-        let header = self.header();
+        let header = self.cursors();
         if header.complete_head - header.complete_tail >= self.slot_count as u64 {
             return Err(QueueError::Full);
         }
@@ -519,7 +541,7 @@ impl<'a> Queue<'a> {
     /// the two is what lets a client observe the reset and stop producing
     /// before the epoch moves under it.
     pub fn begin_reset(&mut self) {
-        if self.header().driver_state == io_queue::DRIVER_ACTIVE {
+        if self.driver_state() == io_queue::DRIVER_ACTIVE {
             self.put_driver_state(io_queue::DRIVER_RESETTING);
         }
     }
@@ -555,10 +577,21 @@ impl<'a> Queue<'a> {
     /// Written by the root during reclamation, so a client blocked on a dead
     /// driver learns it from the mapping rather than from a root round trip.
     pub fn mark_driver_dead(&mut self) {
-        if self.header().driver_state != io_queue::DRIVER_DEAD {
+        if self.driver_state() != io_queue::DRIVER_DEAD {
             self.put_driver_state(io_queue::DRIVER_DEAD);
         }
     }
+}
+
+/// The moving part of a queue header, read together.
+#[derive(Clone, Copy)]
+struct Cursors {
+    driver_state: u32,
+    epoch: u64,
+    submit_head: u64,
+    submit_tail: u64,
+    complete_head: u64,
+    complete_tail: u64,
 }
 
 /// One request as the driver received it.

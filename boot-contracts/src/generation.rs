@@ -711,6 +711,19 @@ pub struct NotificationBinding {
     pub flags: u32,
 }
 
+/// One bit per declared service for each instance; an absent bit is a denial.
+#[derive(Debug, Clone, Copy)]
+pub struct InstanceServices([u16; MAX_INSTANCES]);
+
+impl InstanceServices {
+    pub fn allows(&self, instance: usize, service: u32) -> bool {
+        match (self.0.get(instance), 1u16.checked_shl(service)) {
+            (Some(services), Some(bit)) => services & bit != 0,
+            _ => false,
+        }
+    }
+}
+
 pub struct Generation<'a> {
     bytes: &'a [u8],
     pub version: u32,
@@ -1584,32 +1597,38 @@ impl<'a> Generation<'a> {
             flags: u32_at(self.bytes, offset + 32)?,
         })
     }
-    /// Whether `instance` is authorized to invoke one typed root mechanism.
+    /// Every instance's authorized root mechanisms, decoded once.
     ///
     /// Service bindings that share child slot 1 are declarations, not extra
-    /// CSpace installs. The root uses this lookup after resolving the caller's
+    /// CSpace installs. The root checks this table after resolving the caller's
     /// badged task, so holding lifecycle transport never grants another
-    /// mechanism implicitly.
-    pub fn instance_has_service(&self, instance: usize, service: u32) -> Result<bool, DecodeError> {
-        let mut process_index = None;
-        for index in 0..self.process_count {
-            if self.process(index)?.instance == instance {
-                if process_index.is_some() {
-                    return Err(DecodeError::BadBinding);
-                }
-                process_index = Some(index);
+    /// mechanism implicitly. The table stays true for as long as the
+    /// generation is borrowed, because it is keyed by declared instance and
+    /// the generation's bytes cannot change under the borrow.
+    pub fn instance_services(&self) -> Result<InstanceServices, DecodeError> {
+        let mut instances = [None; MAX_PROCESSES];
+        let mut seen = [false; MAX_INSTANCES];
+        for (index, entry) in instances.iter_mut().enumerate().take(self.process_count) {
+            let instance = self.process(index)?.instance;
+            let seen = seen.get_mut(instance).ok_or(DecodeError::BadIndex)?;
+            if core::mem::replace(seen, true) {
+                return Err(DecodeError::BadBinding);
             }
+            *entry = Some(instance);
         }
-        let Some(process_index) = process_index else {
-            return Ok(false);
-        };
+        let mut services = InstanceServices([0; MAX_INSTANCES]);
         for index in 0..self.service_binding_count {
             let binding = self.service_binding(index)?;
-            if binding.process == process_index && binding.service == service {
-                return Ok(true);
-            }
+            let instance = instances
+                .get(binding.process)
+                .copied()
+                .flatten()
+                .ok_or(DecodeError::BadBinding)?;
+            services.0[instance] |= 1u16
+                .checked_shl(binding.service)
+                .ok_or(DecodeError::BadBinding)?;
         }
-        Ok(false)
+        Ok(services)
     }
     pub fn service_binding(&self, index: usize) -> Result<ServiceBinding, DecodeError> {
         if index >= self.service_binding_count {
@@ -2714,6 +2733,22 @@ fn u64_at(bytes: &[u8], offset: usize) -> Result<u64, DecodeError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn instance_services_allow_only_the_declared_bit_of_the_named_instance() {
+        let mut services = InstanceServices([0; MAX_INSTANCES]);
+        services.0[2] = 1 << SERVICE_CLOCK;
+        for instance in 0..=MAX_INSTANCES {
+            for service in 0..=64 {
+                assert_eq!(
+                    services.allows(instance, service),
+                    instance == 2 && service == SERVICE_CLOCK
+                );
+            }
+        }
+        assert!(!services.allows(usize::MAX, SERVICE_CLOCK));
+        assert!(!services.allows(2, u32::MAX));
+    }
 
     #[test]
     fn parameter_transport_requires_an_explicit_holder_with_read_or_write_authority() {

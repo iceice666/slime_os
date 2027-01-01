@@ -456,6 +456,11 @@ impl Link {
         }
     }
 
+    /// Whether every transmit frame is owned by the driver.
+    pub fn transmit_saturated(&self) -> bool {
+        self.tx.slots.free_slot().is_none()
+    }
+
     /// Lend every free receive page to the device.
     pub fn replenish(&mut self) -> bool {
         let mut provided = false;

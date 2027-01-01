@@ -76,6 +76,18 @@ struct RequestTimer {
 }
 
 impl RequestTimer {
+    fn arm(deadline: u64) -> Result<Self, NetworkError> {
+        let remaining = deadline
+            .checked_sub(slime_rt::monotonic_read().map_err(|_| NetworkError::Lost)?)
+            .filter(|ticks| *ticks > 0)
+            .ok_or(NetworkError::Lost)?;
+        Ok(Self {
+            id: slime_rt::timer_arm(remaining).map_err(|_| NetworkError::Lost)?,
+            deadline,
+            active: true,
+        })
+    }
+
     fn finish(&mut self) -> Result<(), NetworkError> {
         let result = slime_rt::timer_cancel(self.id);
         let expired = result == slime_rt::ERR_BAD_CAP
@@ -703,21 +715,16 @@ impl<'a> NetworkIo<'a> {
                 let deadline = self
                     .deadline
                     .map_or(requested, |limit| limit.min(requested));
-                let remaining = deadline
-                    .checked_sub(now)
-                    .filter(|ticks| *ticks > 0)
-                    .ok_or(NetworkError::Lost)?;
-                timer = Some(RequestTimer {
-                    id: slime_rt::timer_arm(remaining).map_err(|_| NetworkError::Lost)?,
-                    deadline,
-                    active: true,
-                });
+                if deadline <= now {
+                    return Err(NetworkError::Lost);
+                }
                 wake.signal()?;
                 deadline
             } else {
                 0
             };
             let mut body = [0u8; io_queue::COMPLETION_PAYLOAD_BYTES];
+            let mut offered = false;
             for _ in 0..ANSWER_YIELDS {
                 if let Some(deadline) = self.deadline
                     && slime_rt::monotonic_read().map_err(|_| NetworkError::Lost)? >= deadline
@@ -750,6 +757,17 @@ impl<'a> NetworkIo<'a> {
                     }
                     Err(QueueError::Empty) if queue.driver_state() != io_queue::DRIVER_DEAD => {
                         if let Some(wake) = &mut self.notifications {
+                            // Most requests are answered by the service's next
+                            // turn, so offer it one before paying the root for
+                            // a timer. Nothing blocks without one.
+                            if !offered {
+                                offered = true;
+                                slime_rt::yield_now();
+                                continue;
+                            }
+                            if timer.is_none() {
+                                timer = Some(RequestTimer::arm(deadline)?);
+                            }
                             wake.wait(deadline)?;
                         } else {
                             slime_rt::yield_now();

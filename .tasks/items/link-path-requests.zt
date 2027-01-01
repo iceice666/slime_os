@@ -5,7 +5,7 @@ item :: s.Item = (h.task "01a2c497-1a3f-7463-9268-0a73514d84c7" "link-path-reque
   "The network path makes fewer clock requests, signals and table lookups for each frame"
   "network-service arms and cancels a root timer on each wait, and a client does so on each request. In 8 `sel4-io-tcp-buffers` boots on main, the root answered 8902 to 12250 clock requests for about 5300 frames. The driver signals network-service for each completed frame, and the root scans the service bindings on each request. Each queue operation decodes the whole queue header again. A draft that reuses DMA mappings alone stays above 3 times the transmit time of Linux.")
   with {
-    intent = #planned;
+    intent = #active;
     depends = { "01a2c290-df95-733c-8a0c-4ada86a350ba"; };
     owns = {
       "boot-contracts/src/generation.rs";

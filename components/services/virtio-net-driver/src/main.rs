@@ -10,10 +10,15 @@
 //! virtio-mmio transport, two bounded queues, and the lease/charge discipline
 //! that makes a device-owned buffer safe.
 
-use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
+use core::sync::atomic::{
+    AtomicU32,
+    Ordering::{Relaxed, SeqCst},
+    fence,
+};
 use slime_components::virtio_mmio::{
-    DESC_F_WRITE, MediatedMmio, observe_used, publish_available, read_u32, received_payload_len,
-    used_descriptor_slot, used_ring_progress, write_descriptor, write_u16,
+    DESC_F_WRITE, MediatedMmio, USED_F_NO_NOTIFY, observe_used, publish_available, read_u16,
+    read_u32, received_payload_len, used_descriptor_slot, used_ring_progress, write_descriptor,
+    write_u16,
 };
 use slime_proto::io_queue::{
     DIRECTION_DEVICE_READ, DIRECTION_DEVICE_WRITE, REQUEST_PAYLOAD_BYTES, STATUS_BAD_SLICE,
@@ -139,6 +144,15 @@ impl ControlQueue {
         }
         self.avail = next;
         Ok(())
+    }
+    /// Whether the device asked to be told about newly published descriptors.
+    ///
+    /// The available index must be visible before the flag is read, or the
+    /// device can enable notification and miss this publication. The flag is a
+    /// hint: a device that lies here only stalls its own queue.
+    fn wants_notification(&mut self) -> bool {
+        fence(SeqCst);
+        read_u16(self.bytes(), USED_OFFSET).is_none_or(|flags| flags & USED_F_NO_NOTIFY == 0)
     }
     /// One published used entry, or `None` when the ring is empty.
     ///
@@ -398,6 +412,8 @@ fn drain_requests(
     state_changed: u32,
 ) {
     let mut body = [0u8; REQUEST_PAYLOAD_BYTES];
+    // The device is notified once for every descriptor this drain publishes.
+    let mut published = false;
     loop {
         let submission = {
             let link = if transmit {
@@ -460,6 +476,10 @@ fn drain_requests(
             continue;
         }
         if request.op == OP_RESET {
+            // Frames admitted earlier in this drain reach the device first.
+            if published {
+                notify(driver, transmit);
+            }
             reset(driver, ready, other_ready, state_changed);
             exit(0);
         }
@@ -602,9 +622,21 @@ fn drain_requests(
         if !transmit {
             driver.rx_replenished += 1;
         }
-        driver
-            .mmio
-            .notify_queue(if transmit { QUEUE_TX } else { QUEUE_RX });
+        published = true;
+    }
+    if published {
+        notify(driver, transmit);
+    }
+}
+
+fn notify(driver: &mut Driver<'_>, transmit: bool) {
+    let (control, queue) = if transmit {
+        (&mut driver.tx_control, QUEUE_TX)
+    } else {
+        (&mut driver.rx_control, QUEUE_RX)
+    };
+    if control.wants_notification() {
+        driver.mmio.notify_queue(queue);
     }
 }
 
@@ -631,14 +663,7 @@ fn drain_used(driver: &mut Driver<'_>, tx_ready: u32, rx_ready: u32, state_chang
             reset(driver, tx_ready, rx_ready, state_changed);
             exit(0);
         };
-        if settle(
-            &mut driver.tx,
-            slot,
-            None,
-            OP_TRANSMIT,
-            tx_ready,
-            &mut driver.charges,
-        ) {
+        if settle(&mut driver.tx, slot, None, OP_TRANSMIT, &mut driver.charges) {
             driver.tx_frames += 1;
             pass_tx += 1;
         } else {
@@ -688,7 +713,6 @@ fn drain_used(driver: &mut Driver<'_>, tx_ready: u32, rx_ready: u32, state_chang
             slot,
             Some(transferred),
             OP_PROVIDE_RECEIVE,
-            rx_ready,
             &mut driver.charges,
         ) {
             driver.rx_frames += 1;
@@ -699,6 +723,14 @@ fn drain_used(driver: &mut Driver<'_>, tx_ready: u32, rx_ready: u32, state_chang
             reset(driver, tx_ready, rx_ready, state_changed);
             exit(0);
         }
+    }
+    // Badges are readiness, not counts: one signal covers the whole pass. The
+    // paths above that leave early signal both directions through `reset`.
+    if pass_tx != 0 {
+        signal(tx_ready);
+    }
+    if pass_rx != 0 {
+        signal(rx_ready);
     }
     if pass_tx > driver.pass_tx_max {
         driver.pass_tx_max = pass_tx;
@@ -739,7 +771,6 @@ fn settle(
     slot: usize,
     observed: Option<u16>,
     op: u8,
-    ready: u32,
     charges: &mut Charges,
 ) -> bool {
     let Some(request_id) = link.request_ids[slot].take() else {
@@ -763,7 +794,6 @@ fn settle(
             false,
         )
         .unwrap_or_else(|_| fail(b"completion"));
-    signal(ready);
     true
 }
 

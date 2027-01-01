@@ -330,6 +330,10 @@ fn main(_: u32) {
         .map(|_| monotonic_frequency().unwrap_or_else(|_| fail(b"wait clock rate")));
     let mut coalesced = 0u64;
     let mut device_wakes = 0u64;
+    // The control timer outlives the wait that armed it. One that is due no
+    // later than the next wait needs already bounds that wait, so arming again
+    // would only move work to the root; firing early costs one extra pass.
+    let mut control_timer: Option<(u64, u64)> = None;
 
     while resident || clients.iter().flatten().any(|client| !client.closed) {
         let mut progress = false;
@@ -693,7 +697,12 @@ fn main(_: u32) {
                 // A short control deadline also covers native attach/finish rendezvous,
                 // which are not themselves notification events.
                 let mut delay_ms = 10u64;
+                // A saturated link leaves the stack due immediately with nowhere to
+                // put a frame. The driver's completion ends that wait where the
+                // generation declares it as a source, so no short timer is needed.
+                let completion_wakes = wait.declarations().device().is_some();
                 if let Some(stack) = stack.as_mut()
+                    && !(completion_wakes && stack.link.transmit_saturated())
                     && let Some(delay) = stack.iface.poll_delay(stack.now(), engine.sockets())
                 {
                     delay_ms = delay_ms.min(delay.total_millis().max(1));
@@ -709,7 +718,24 @@ fn main(_: u32) {
                 let deadline = armed_at
                     .checked_add(ticks)
                     .unwrap_or_else(|| fail(b"network timer overflow"));
-                let timer = slime_rt::timer_arm(ticks).unwrap_or_else(|_| fail(b"network timer"));
+                if let Some((timer, due)) = control_timer
+                    && (due <= armed_at || due > deadline)
+                {
+                    let cancelled = slime_rt::timer_cancel(timer);
+                    if cancelled != ERR_SUCCESS
+                        && !(cancelled == slime_rt::ERR_BAD_CAP
+                            && monotonic_read().unwrap_or_else(|_| fail(b"network timer clock"))
+                                >= due)
+                    {
+                        fail(b"network timer cancellation");
+                    }
+                    control_timer = None;
+                }
+                if control_timer.is_none() {
+                    let timer =
+                        slime_rt::timer_arm(ticks).unwrap_or_else(|_| fail(b"network timer"));
+                    control_timer = Some((timer, deadline));
+                }
                 let ready = wait.wait().unwrap_or_else(|_| fail(b"network wait"));
                 coalesced += u64::from(ready > 1);
                 // Every ready source is answered by the next pass over clients
@@ -720,18 +746,14 @@ fn main(_: u32) {
                     device |= source.kind == slime_rt::wait_set::Kind::Device;
                 }
                 device_wakes += u64::from(device);
-                let cancelled = slime_rt::timer_cancel(timer);
-                if cancelled != ERR_SUCCESS
-                    && !(cancelled == slime_rt::ERR_BAD_CAP
-                        && monotonic_read().unwrap_or_else(|_| fail(b"network timer clock"))
-                            >= deadline)
-                {
-                    fail(b"network timer cancellation");
-                }
             } else {
                 yield_now();
             }
         }
+    }
+    if let Some((timer, _)) = control_timer {
+        // Already expired is as good as cancelled: nothing waits on it again.
+        let _ = slime_rt::timer_cancel(timer);
     }
     let cleanup_time = local.as_ref().map_or_else(
         || stack.as_ref().map_or(Instant::from_millis(0), Stack::now),
