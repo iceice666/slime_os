@@ -60,13 +60,13 @@ item :: s.Item = (h.task "01a2d2b4-f435-76f5-b47f-d74b64f5e81e" "zenoh-client-ch
         "`components/lib/src/lib.rs` holds the export of the adapter once, directly under the `component-runtime` feature attribute. Fifteen corrupted files are each refused."
         { "zenoh_service_client_v3_io_check"; };
       h.req "controls-are-refused"
-        "The judge refuses 380 corruptions before it runs any Rust. They are 355 transcript edits, 5 chunk edits, 5 corrupted request layouts and 15 corrupted exports."
+        "The judge refuses 383 corruptions before it runs any Rust. They are 355 transcript edits, 5 chunk edits, 5 corrupted request layouts, 15 corrupted exports and 3 edited sizes of the schema."
         { "zenoh_service_client_v3_io_check"; };
     };
     acceptance = {
       h.observedWhere "zenoh_service_client_v3_io_check" {
         h.count "casesObserved" 174;
-        h.count "negativeControlsRefused" 380;
+        h.count "negativeControlsRefused" 383;
       };
     };
   };

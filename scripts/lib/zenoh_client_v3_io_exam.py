@@ -434,12 +434,12 @@ def export_controls() -> int:
 
 
 def all_controls() -> int:
-    return transcript_controls() + chunk_controls() + reference_controls() + export_controls()
+    return transcript_controls() + chunk_controls() + reference_controls() + export_controls() + size_controls()
 
 
-def check_sizes() -> None:
+def check_sizes(text: str | None = None) -> None:
     """The sizes this exam holds equal the schema's, so a schema that moves one leaves the exam refused."""
-    found = schema.v1.constants(schema.SCHEMA.read_text(encoding="utf-8"))
+    found = schema.v1.constants(schema.SCHEMA.read_text(encoding="utf-8") if text is None else text)
     held = {"firstChunkBytes": FIRST_CHUNK, "laterChunkBytes": LATER_CHUNK, "sampleHeaderBytes": HEADER_BYTES}
     for name, value in held.items():
         _need(found.get(name) == value, f"clientv3io: {name} is {found.get(name)} in the schema and {value} in the exam")
@@ -447,5 +447,27 @@ def check_sizes() -> None:
         _need(name not in found, f"clientv3io: the schema states {name}")
 
 
+def size_controls() -> int:
+    """A schema that moves a chunk size or the header size, or that states a cap, leaves the exam refused."""
+    text = schema.SCHEMA.read_text(encoding="utf-8")
+    check_sizes(text)
+    edits = [
+        ("a first chunk of 4096 bytes", text.replace("firstChunkBytes :: Int = 4080;", "firstChunkBytes :: Int = 4096;")),
+        ("a sample header of 17 bytes", text.replace("sampleHeaderBytes :: Int = 16;", "sampleHeaderBytes :: Int = 17;")),
+        ("a stated count of chunks", text.replace("laterChunkBytes :: Int = 4096;\n", "laterChunkBytes :: Int = 4096;\nmaxChunks :: Int = 2;\n")),
+    ]
+    refused = 0
+    for label, changed in edits:
+        if changed == text:
+            raise ClientIoError(f"control: {label} did not change the schema")
+        try:
+            check_sizes(changed)
+        except ClientIoError:
+            refused += 1
+            continue
+        raise ClientIoError(f"control: the clientv3io size check accepted {label}")
+    return refused
+
+
 PINNED_CASES = 174
-PINNED_CONTROLS = 380
+PINNED_CONTROLS = 383
