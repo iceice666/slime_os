@@ -1,0 +1,38 @@
+# The review agent's verdict on each open merge request, the counterpart of
+# `.github/workflows/agent-review.yml` (docs/decisions/independent-review.md).
+# `.gitlab/ci/agent-review` holds the steps.
+#
+# This file is a pipeline of its own, so `.gitlab-ci.yml` does not include it. A
+# pipeline schedule on the default branch starts it through the parent pipeline.
+# It therefore runs the files of the default branch, and a merge request cannot
+# change the job or the rules that review it.
+#
+# CI/CD variables of the project. The first two are Protected and have the
+# environment scope `agent-review`, so only this job, on a protected branch,
+# reads them:
+# - `REVIEW_BOT_TOKEN`: the token of the account in `REVIEW_AGENTS`, with the
+#   Developer role and the scope `api`.
+# - `CLAUDE_CODE_OAUTH_TOKEN`: the credential of the agent.
+# - `GITLAB_TOKEN`: the judge's read-only token.
+agent_review:
+  # Python, Git and nothing of this repository. The script downloads the agent.
+  image: python:3.14-bookworm@sha256:e49d39abd1c4bea92dcd5ef3fc2d7af4428bddae392507ab0e9fcca47dbe50d4
+  tags: [x86_64]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  # One review at a time. A run that waited finds little left to do.
+  resource_group: agent-review
+  interruptible: false
+  timeout: 3h
+  environment:
+    name: agent-review
+    action: access
+  variables:
+    # The runner keeps a checkout for later jobs, and a merge request's job may
+    # have changed its Git objects.
+    GIT_STRATEGY: clone
+    GIT_DEPTH: "0"
+    GIT_SUBMODULE_STRATEGY: none
+  script:
+    - echo "reviewing with the rules of $CI_COMMIT_BRANCH at $(git rev-parse HEAD)"
+    - python3 .gitlab/ci/agent-review
