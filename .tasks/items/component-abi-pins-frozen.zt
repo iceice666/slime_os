@@ -1,0 +1,65 @@
+s ::= import "./schema.zt";
+h ::= import "./helpers.zt";
+
+item :: s.Item = (h.task "01a2d142-112d-7134-918b-7b491b1f5be3" "component-abi-pins-frozen" "quality"
+  "No composition gains a slot pin that a component's source demands"
+  "A slot pin with reason componentAbi says that the source of a component compiles the slot number. The compositions and the reference fixture hold 435 of them. RESOLVE_BINDING finds a grant by name and needs no pin, but no check stops a new one. Each new pin is one more that the component authoring plan must remove.")
+  with {
+    owns = {
+      "contracts/generation-manifest/v1/README.md";
+    };
+    nonGoals = {
+      h.nonGoal "The removal of a pin that exists, or a change to a component that compiles a slot number. Steps 2 to 5 of the component authoring plan convert them." h.agentDefault;
+      h.nonGoal "A pin with reason bootLayout, allocatorOrder or encodedLayout. None of them states a claim about the source of a component." h.agentDefault;
+      h.nonGoal "The truth of a label. contracts_check derives the reason of each pin from its manifest and refuses another one." h.agentDefault;
+      h.nonGoal "The slot number of a listed pin. A change of the number adds no pin." h.agentDefault;
+      h.nonGoal "A refusal of a pin that left and came back. The list keeps its row until a planning pull request removes it, so that a conversion needs no change to a grader." h.agentDefault;
+      h.nonGoal "A check for a new broker or a new attach protocol. Step 1 of the plan stops them too, but its exit condition names the pin alone. A review refuses them." h.agentDefault;
+      h.nonGoal "A judgement of the README of the manifest contract. The implementation pull request adds one sentence there, and a review reads it." h.agentDefault;
+      h.nonGoal "The update of docs/getting-started/10-component-runtime.md, which offers such a pin to an author. The devloop judge gives docs/ the process class, so a documentation pull request carries it." h.agentDefault;
+    };
+    requirements = {
+      h.req "no-pin-enters"
+        "composition_inventory_check reads the reference fixture valid.zti and each manifest under contracts/generation-manifest/v1/compositions/. It refuses a binding with slotReason componentAbi that scripts/lib/component_abi_pins.py does not list by manifest, holder and grant."
+        { "composition_inventory_check"; };
+      h.req "the-list-is-what-exists"
+        "The manifests hold at most 435 such pins, the number on main at 7bdcffbf1."
+        { "composition_inventory_check"; };
+      h.req "a-pin-may-leave"
+        "The check accepts a manifest that holds fewer pins than the list names for it."
+        { "composition_inventory_check"; };
+      h.req "controls-are-refused"
+        "The check refuses 12 corrupted records. Nine are corrupted inventories. Three are manifests: a new composition with such pins, a listed composition with one pin more, and a listed composition with one pin in the place of another. For each manifest it refuses exactly the pins that entered."
+        { "composition_inventory_check"; };
+    };
+    acceptance = {
+      h.observedWhere "composition_inventory_check" {
+        h.atMost "componentAbiPins" 435;
+        h.atLeast "negativeControlsRefused" 12;
+      };
+    };
+    decisions = {
+      h.decided "a-list-and-not-a-count"
+        "The list names each pin. The check does not compare a number."
+        "a count accepts a composition that drops one pin and adds another"
+        h.agentDefault
+        { "no-pin-enters"; "controls-are-refused"; };
+      h.decided "the-inventory-check-owns-it"
+        "scripts/check/check-composition-inventory.py applies the rule, and a new module holds the list."
+        "that check already judges each composition, CI runs it on each pull request that changes code, and no bound recipe names scripts/check/contracts/slot_pin_reasons.py, so a change there would leave old evidence valid"
+        h.agentDefault
+        { "no-pin-enters"; };
+      h.decided "a-new-pin-needs-a-planning-change"
+        "A composition that needs a new pin changes the list first, in a planning pull request with a new item."
+        "the list is in the grader set of a promise, so the devloop judge asks for a new item and an approval"
+        h.agentDefault
+        { "no-pin-enters"; };
+      h.decided "the-whole-rule-is-a-grader"
+        "The rule lands in the planning pull request. The implementation pull request states it in the README of the manifest contract and sets the item active."
+        "the checker and the list are in the grader set, which an implementation pull request may not change"
+        h.agentDefault
+        { "no-pin-enters"; };
+    };
+  };
+
+item

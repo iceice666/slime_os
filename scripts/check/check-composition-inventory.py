@@ -21,7 +21,10 @@ with the repository itself:
    `contracts/component-spec/v1`'s `requiredTestEnvironment` is;
 6. the derived count is not zero and the inventory is within its declared bounds.
 
-Then it runs six named mutations of the committed record through the same rules
+It also reads each composition and the reference fixture, and refuses a slot pin
+with reason `componentAbi` that `scripts/lib/component_abi_pins.py` does not list.
+
+Then it runs named mutations of the committed records through the same rules
 and requires each to be refused, so the gate is proven able to fail rather than
 merely observed passing.
 """
@@ -39,11 +42,13 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import component_abi_pins
 import composition_inventory_contract as CONTRACT
-from harness import GENERATION_COMPOSITIONS, ROOT
+import devloop_observations
+from harness import GENERATION_COMPOSITIONS, GENERATION_FIXTURES, ROOT
 from just_metadata import targets as just_targets
 from system_spec import DERIVED_GENERATION_FIXTURES
-from zutai_cli import STDLIB, binary
+from zutai_cli import STDLIB, binary, evaluate, prefetch
 
 CONTRACT_ROOT = ROOT / "contracts" / "composition-inventory" / "v1"
 CHECKER = CONTRACT_ROOT / "check.zt"
@@ -364,6 +369,85 @@ rejected("a derived row whose frozen baseline is missing", missing_baseline)
 rejected("a spec-native row inventing a historical baseline", invented_spec_native_baseline)
 rejected("a spec-native row missing its system spec", spec_native_without_system)
 
+
+
+def manifests() -> dict[str, dict]:
+    """The reference fixture and every composition, decoded, by file stem."""
+    paths = [GENERATION_FIXTURES / "valid.zti", *sorted(GENERATION_COMPOSITIONS.glob("*.zti"))]
+    prefetch(("json", path, path, "SLIME_COMPOSITION_PATH") for path in paths)
+    return {
+        path.stem: json.loads(evaluate("json", path, input_path=path, env_var="SLIME_COMPOSITION_PATH"))
+        for path in paths
+    }
+
+
+MANIFESTS = manifests()
+entered = [line for name, manifest in MANIFESTS.items() for line in component_abi_pins.added(name, manifest)]
+if entered:
+    fail(
+        f"{len(entered)} new slot pin(s) with reason componentAbi: {', '.join(entered)}. "
+        "The component must find the grant by name, which needs no pin"
+    )
+ABI_PINS = sum(len(component_abi_pins.pins(manifest)) for manifest in MANIFESTS.values())
+if ABI_PINS == 0:
+    fail("no composition pins a slot for componentAbi, so this rule judges nothing and must be retired")
+
+
+def pin_refused(label: str, name: str, source: str, expected: set[tuple[str, str]], mutate) -> None:
+    """One mutation of the manifest `source`, judged as `name`. Exactly the `expected` pins must be refused."""
+    global REFUSALS
+    manifest = copy.deepcopy(MANIFESTS[source])
+    mutate(manifest)
+    wanted = [f"{name}: {holder}/{grant}" for holder, grant in sorted(expected)]
+    if not wanted or component_abi_pins.added(name, manifest) != wanted:
+        fail(f"{label}: refused {component_abi_pins.added(name, manifest)}, not {wanted}")
+    REFUSALS += 1
+
+
+def pin_controls() -> None:
+    """A pin may leave. None may enter: in a new composition, beside the listed ones, or in the place of one."""
+    reason = component_abi_pins.REASON
+    source = next(
+        name
+        for name, manifest in MANIFESTS.items()
+        if component_abi_pins.pins(manifest)
+        and any("slot" not in binding for instance in manifest["instances"] for binding in instance["bindings"])
+    )
+    manifest = MANIFESTS[source]
+    listed = component_abi_pins.pins(manifest)
+    free = next(
+        (instance["name"], binding["grant"])
+        for instance in manifest["instances"]
+        for binding in instance["bindings"]
+        if "slot" not in binding
+    )
+
+    def bindings(value: dict):
+        return ((instance["name"], row) for instance in value["instances"] for row in instance["bindings"])
+
+    def drop(value: dict) -> None:
+        row = next(row for _, row in bindings(value) if row.get("slotReason") == reason)
+        del row["slot"], row["slotReason"]
+
+    def enter(value: dict) -> None:
+        row = next(row for holder, row in bindings(value) if (holder, row["grant"]) == free)
+        row.update(slot=63, slotReason=reason)
+
+    def swap(value: dict) -> None:
+        drop(value)
+        enter(value)
+
+    fewer = copy.deepcopy(manifest)
+    drop(fewer)
+    if len(component_abi_pins.pins(fewer)) != len(listed) - 1 or component_abi_pins.added(source, fewer):
+        fail("a composition that drops a componentAbi pin was refused")
+    pin_refused("a new composition with componentAbi pins", "zzz-new-composition", source, listed, lambda value: None)
+    pin_refused("one componentAbi pin more", source, source, {free}, enter)
+    pin_refused("one componentAbi pin in the place of another", source, source, {free}, swap)
+
+
+pin_controls()
+
 deferred = len(COMMITTED["entries"]) - DERIVED_COUNT
 reasons = sorted(
     {row["deferralReason"] for row in COMMITTED["entries"] if row["deferralReason"]}
@@ -372,5 +456,6 @@ print(
     f"composition inventory: {len(COMMITTED['entries'])} compositions "
     f"({DERIVED_COUNT} derived from system specs, {deferred} hand-authored), "
     f"every row backed by an owning gate; deferral reasons in use: {', '.join(reasons)}; "
-    f"{REFUSALS} named mutations refused"
+    f"{ABI_PINS} componentAbi slot pins, none of them new; {REFUSALS} named mutations refused"
 )
+devloop_observations.record(componentAbiPins=ABI_PINS, negativeControlsRefused=REFUSALS)
