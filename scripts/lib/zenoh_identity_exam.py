@@ -55,6 +55,10 @@ FACTS: tuple[facts.Fact, ...] = (
      'const PEER: [u8; 4] = match option_env!("SLIME_ZENOH_PEER") {\n    Some(text) => ipv4(text),\n    None => node::ENDPOINT,\n};'),
     ("main-port", MAIN, r'^const PEER_PORT: usize = count\(option_env!\("SLIME_ZENOH_PORT"\), node::PORT as usize\);$',
      'const PEER_PORT: usize = count(option_env!("SLIME_ZENOH_PORT"), node::PORT as usize);'),
+    ("main-port-is-the-peer-port", MAIN,
+     r'^const PORT: u16 = \{\n    assert!\(PEER_PORT <= 65535, "a port is at most 65535"\);\n    PEER_PORT as u16\n\};$',
+     'const PORT: u16 = {\n    assert!(PEER_PORT <= 65535, "a port is at most 65535");\n    PEER_PORT as u16\n};'),
+    ("main-zid-local-is-the-zid", MAIN, r"^    let zid = ZID;$", "    let zid = ZID;"),
     ("main-config-zid", MAIN, r"^\s*zid: zid\.as_slice\(\),$", "        zid: zid.as_slice(),"),
     ("main-config-lease", MAIN, r"^\s*lease_ms: LEASE_MS,$", "        lease_ms: LEASE_MS,"),
     ("main-dials-the-peer", MAIN, r"\.connect_ipv4\(PEER, PORT\)", "            .connect_ipv4(PEER, PORT)"),
@@ -112,6 +116,16 @@ def _manifest(identity: object = "default", rows: object = "default", instance: 
     return manifest
 
 
+FOREIGN = {**ROW, "holder": "zenoh-peer", "address": "10.9.9.9", "port": 7001}
+# A destination row that is not the service's own tcp ipv4 row exports no peer.
+NO_PEER = (
+    ("only a row of another holder", [FOREIGN]),
+    ("only a udp row", [{**ROW, "transport": "udp"}]),
+    ("only a row that is not ipv4", [{**ROW, "addressKind": "ipv6"}]),
+)
+PEER_KNOBS = ("SLIME_ZENOH_PEER", "SLIME_ZENOH_PORT")
+CHECK_FUNCTION_CASES = 3 + 1 + len(NO_PEER)
+
 EXPORTED = {"SLIME_ZENOH_ZID": "0a0b0c", "SLIME_ZENOH_LEASE": "5000", "SLIME_ZENOH_PEER": "10.0.2.15", "SLIME_ZENOH_PORT": "7448"}
 # Each malformed declaration and the text its refusal carries.
 MALFORMED = (
@@ -124,10 +138,15 @@ MALFORMED = (
     ("an address of three parts", _manifest(rows=[{**ROW, "address": "10.0.2"}]), "dotted-decimal"),
     ("an address part above 255", _manifest(rows=[{**ROW, "address": "10.0.2.256"}]), "dotted-decimal"),
     ("a port of zero", _manifest(rows=[{**ROW, "port": 0}]), "positive integer"),
+    ("a port that is text", _manifest(rows=[{**ROW, "port": "7448"}]), "positive integer"),
+    ("a lease that is a boolean", _manifest({"zid": "0a", "leaseMs": True}), "positive integer"),
+    ("a lease that is missing", _manifest({"zid": "0a"}), "positive integer"),
     ("two destinations for the service", _manifest(rows=[ROW, {**ROW, "port": 7449}]), "SLIME_ZENOH_PEER"),
 )
-CASES = len(FACTS) + len(ABSENT) + 3 + len(MALFORMED) + len(good_lines())
-CONTROLS = len(FACTS) + len(ABSENT) + 3 + 2
+CASES = len(FACTS) + len(ABSENT) + CHECK_FUNCTION_CASES + len(MALFORMED) + len(good_lines())
+# The facts and the old constants put back, three transcripts, two functions that are wrong in either direction, a function whose refusal
+# carries no text, and two functions that do not select the service's own row.
+CONTROLS = len(FACTS) + len(ABSENT) + 3 + 2 + 1 + 2
 
 
 class IdentityError(Exception):
@@ -163,19 +182,57 @@ def _function(builder=None):
     return function
 
 
+def _model(keep):
+    """A builder written again from the requirement, with the row selection as an argument. The exam judges a function that selects
+    the wrong rows by running it, and not by wrapping the real builder, which a planning branch does not have yet."""
+    def function(manifest: dict) -> dict:
+        instance = next((entry for entry in manifest.get("instances") or [] if entry.get("name") == "zenoh-service"), None)
+        if instance is None or not isinstance(instance.get("zenohLimits"), dict):
+            return {}
+        out: dict = {}
+        identity = instance.get("zenohIdentity")
+        if isinstance(identity, dict):
+            out["SLIME_ZENOH_ZID"] = identity["zid"]
+            out["SLIME_ZENOH_LEASE"] = str(identity["leaseMs"])
+        rows = [row for row in manifest.get("networkDestinations") or [] if keep(row)]
+        if len(rows) > 1:
+            raise SystemExit("SLIME_ZENOH_PEER: two rows")
+        if rows:
+            out["SLIME_ZENOH_PEER"] = rows[0]["address"]
+            out["SLIME_ZENOH_PORT"] = str(rows[0]["port"])
+        return out
+    return function
+
+
+def _accepted(function, manifest: dict) -> dict:
+    """What the builder exports for a manifest it must accept. A refusal is a defect of the builder, judged here as the exam's."""
+    try:
+        return function(manifest)
+    except SystemExit as error:
+        raise IdentityError(f"the builder refused a manifest it must accept: {error}") from error
+
+
 def check_function(function=None) -> int:
-    """A declared identity and the service's destination row are exported. A service with no identity exports neither of its two
-    knobs, a service with no destination row exports neither of the peer's, and a manifest without the service exports nothing."""
+    """A declared identity and the service's destination row are exported. A row of another holder beside it changes nothing. A row of
+    another holder, a udp row and a row that is not ipv4 export no peer. A service with no identity exports neither of its two knobs, a
+    service with no destination row exports neither of the peer's, and a manifest without the service exports nothing."""
     function = function or _function()
-    got = {knob: value for knob, value in function(_manifest()).items() if knob in KNOBS_OUT}
+    got = {knob: value for knob, value in _accepted(function, _manifest()).items() if knob in KNOBS_OUT}
     if got != EXPORTED:
         raise IdentityError(f"the builder exported {got!r} for a declared identity, expected {EXPORTED!r}")
-    bare = function(_manifest(identity=None, rows=None))
+    peer = {knob: value for knob, value in _accepted(function, _manifest(rows=[FOREIGN, ROW])).items() if knob in PEER_KNOBS}
+    if peer != {knob: EXPORTED[knob] for knob in PEER_KNOBS}:
+        raise IdentityError(f"a row of another holder beside the service's changed the peer to {peer!r}")
+    for name, rows in NO_PEER:
+        exported = [knob for knob in _accepted(function, _manifest(rows=rows)) if knob in PEER_KNOBS]
+        if exported:
+            raise IdentityError(f"{name} exported {exported!r}")
+    bare = _accepted(function, _manifest(identity=None, rows=None))
     if any(knob in bare for knob in KNOBS_OUT):
         raise IdentityError("a service that declares no identity and no destination exported a knob")
-    if function(_manifest(instance="other")):
+    if _accepted(function, _manifest(instance="other")):
         raise IdentityError("a manifest without the service exported a knob")
-    return 3
+    return CHECK_FUNCTION_CASES
 
 
 def refusals(function=None) -> int:
@@ -229,6 +286,9 @@ def controls() -> int:
             refused += 1
             continue
         raise IdentityError(f"control: the exam accepted {name} put back")
+    # The reference model, with the selection the requirement states, has to pass the function case, or the two controls below refuse for
+    # a reason that is not the selection.
+    check_function(_model(lambda row: row["holder"] == "zenoh-service" and row["transport"] == "tcp" and row["addressKind"] == "ipv4"))
     good = good_lines()
     for label, lines in (
         ("a zenoh id parser that drops its last byte", [line if not line.startswith("zid ") else line.rsplit(" ", 1)[0] + " " + line.rsplit(" ", 1)[1][:-2] for line in good]),
@@ -241,9 +301,15 @@ def controls() -> int:
             refused += 1
             continue
         raise IdentityError(f"control: the exam accepted {label}")
+    def refuses_without_text(manifest: dict) -> dict:
+        raise SystemExit("refused")
+
     for label, wrong, check in (
         ("a function that exports no identity", lambda manifest: {}, check_function),
         ("a function that accepts every manifest", lambda manifest: dict(EXPORTED), refusals),
+        ("a function whose refusal names nothing", refuses_without_text, refusals),
+        ("a function that does not select the service's own rows", _model(lambda row: row["transport"] == "tcp" and row["addressKind"] == "ipv4"), check_function),
+        ("a function that does not read the transport or the address kind", _model(lambda row: row["holder"] == "zenoh-service"), check_function),
     ):
         try:
             check(wrong)

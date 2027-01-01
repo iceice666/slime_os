@@ -7243,8 +7243,8 @@ def figures_main(controls_only: bool) -> int:
     return 0
 
 
-IDENTITY_CASES = 50
-IDENTITY_CONTROLS = 33
+IDENTITY_CASES = 59
+IDENTITY_CONTROLS = 38
 IDENTITY_TESTS = ("zenoh_identity::the_identity_parsers_read_their_text",)
 assert len(IDENTITY_TESTS) == 1
 
