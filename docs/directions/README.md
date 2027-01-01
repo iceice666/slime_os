@@ -75,7 +75,7 @@ that imports the bindings. Entry 7 generates from the same contracts.
 
 ### verification
 
-How a robot behavior is recorded, replayed, and tested without a robot. The
+How a robot behavior is recorded, replayed, tested, and proved without a robot. The
 [recording and determinism reference](../architecture/runtime-authority.md#recording-and-determinism)
 owns the typed recording and replay that exist. Entry 7 has this route as its
 secondary route.
@@ -84,6 +84,7 @@ secondary route.
 | --- | --- | --- |
 | 11 | [IPC flight recorder and deterministic replay](11-flight-recorder-replay.md) | A failure report is a generation hash and a trace. |
 | 26 | [Hermetic generation testing](26-hermetic-testing.md) | A robot composition runs on simulated time and repeats in CI. |
+| 39 | [Proofs that a small checker accepts](39-checked-proofs.md) | A controller shows at compile time that a command stays inside its limits. |
 
 ### safety
 
@@ -164,6 +165,9 @@ system as a whole.
 - [Quantitative type theory](https://bentnib.org/quantitative-type-theory.html)
   and [resource-aware session types](https://arxiv.org/abs/1712.08310) inform
   entry 35's grades and projected protocols.
+- [Proof production in cvc5](https://cvc5.github.io/docs/latest/proofs/proofs.html)
+  and [Verus](https://arxiv.org/abs/2303.05491) inform entry 39's separate
+  checker and erased proof values.
 - [ROS 2 managed nodes](https://design.ros2.org/articles/node_lifecycle.html)
   and [ROS QoS deadline, liveliness, and lifespan](https://design.ros2.org/articles/qos_deadline_liveliness_lifespan.html)
   inform entry 38's requested transitions and timed policies.

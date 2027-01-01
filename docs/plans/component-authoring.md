@@ -201,6 +201,7 @@ A second holder uses the same ELF and adds one connection.
 ## Suyu
 
 Suyu is optional for a component author. This section states what it must add to justify its use.
+The [language design](suyu-language.md) owns the source form, the type rules and the compiler.
 
 | Property | Any ELF | Rust with generated bindings | Suyu |
 |---|---|---|---|
@@ -213,6 +214,7 @@ Suyu is optional for a component author. This section states what it must add to
 
 - records, tagged unions, pattern matching and modules
 - linear values for loans, sessions and one-shot replies
+- explicit allocators, and no global heap
 - session types from the generated interface bindings
 - effects that name a port or a declared resource
 - units for time and for joint quantities
@@ -265,8 +267,8 @@ The compiler gets its own area under `specs/`.
 | 6 | Write the first Suyu release and the same holder in Suyu. | The Suyu ELF replaces the Rust ELF with no change to the composition except the component it names. |
 | 7 | Describe one robot leg: three joints, one sensor, a stop and a lost device. | The host check refuses a second owner of a joint, and a start before the leg is ready. |
 
-Steps 1 to 5 need no Suyu. The language work can start its front end after step 3 fixes the session form. Step 7
-supplies the composition that open question 7 of entry 35 asks for.
+Steps 1 to 5 need no Suyu. The parts of Suyu that use no session can start at any time. The session checker starts after
+step 3 fixes the session form. Step 7 supplies the composition that open question 7 of entry 35 asks for.
 
 If step 5 cannot reproduce an existing composition, stop and record the field that blocks it. That field shows which
 part of the current format needs a new version.
