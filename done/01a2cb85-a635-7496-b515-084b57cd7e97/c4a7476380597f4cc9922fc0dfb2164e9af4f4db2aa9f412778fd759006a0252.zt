@@ -1,0 +1,11 @@
+o ::= import "./schema.zt";
+r :: o.Witness = {
+  schema = o.schemaVersion;
+  item = "01a2cb85-a635-7496-b515-084b57cd7e97";
+  itemDigest = "c4a7476380597f4cc9922fc0dfb2164e9af4f4db2aa9f412778fd759006a0252";
+  mainSha = "d8e875e686c75fecf1fd0a5f18007c678f2e1d6f";
+  targets = { { target = "zenoh_link_v3_reader_check"; closureDigest = "8228f088a91ae62c16270eb524f50e5923d62aeeccf9efdb3f82e937f07439a7"; negativeControlsRefused = 82; }; { target = "zenoh_service_counts_check"; closureDigest = "7f9edc5ec2a455c9ebed4046c4a4037d00390b6176c744c9cce8aa0c5598cab9"; negativeControlsRefused = 12; }; { target = "zenoh_service_heap_wiring_check"; closureDigest = "5c95092064c67bb86d50b91e79e0a7af07bee124723d87e10b4a1dce88e0bb66"; negativeControlsRefused = 20; }; { target = "zenoh_service_payload_check"; closureDigest = "20959da37468fd780445003cd82ab1825b8f8482768ed670f4e4114a75617c68"; negativeControlsRefused = 13; }; { target = "zenoh_service_stack_check"; closureDigest = "71648d9b8c40a096c8c81afc8bf2c6ed639f427b7794125002d1e29b716fdabd"; negativeControlsRefused = 163; }; };
+  signer = "ci";
+  observedAt = "2027-01-01T07:52:54Z";
+};
+r
