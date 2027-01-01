@@ -60,27 +60,25 @@ interleave. Include your own `\n`. Non-UTF-8 is refused by the root.
 
 ## Finding your capabilities
 
-Grant slots are the component's own numbering, starting at 0. There are two
-legitimate ways to know a slot:
+Grant slots are the component's own numbering, starting at 0. A new component
+finds each slot by name at run time. `resolve_binding(name) -> Result<u32, i64>`
+asks the root for the slot of a grant bound to *this* instance:
 
-1. **A pinned slot.** The system spec's `slotPins` entry with
-   `reason = "componentAbi"` freezes the slot for a grant, and the component
-   hard-codes it (`const CARRIER_SLOT: u32 = 0;`). Use this for the one or two
-   slots a component's protocol genuinely fixes.
-2. **Resolve by name at runtime.** `resolve_binding(name) -> Result<u32, i64>`
-   asks the root for the slot of a grant bound to *this* instance:
+| Name form | Resolves |
+| --- | --- |
+| `b"my-grant"` | the grant of that name bound to the caller |
+| `b"kind:sharedBufferFactory+bufferCreate"` | by kind and rights superset; ambiguity is refused |
+| `b"executable:console"` / `b"channel:name"` | boot-layout roles — bootstrap instance only |
+| `b"notification:my-signal+signal"` | a notification binding by role |
+| `b"minted:name"` / `b"owned-minted:name"` | a minted binding |
 
-   | Name form | Resolves |
-   | --- | --- |
-   | `b"my-grant"` | the grant of that name bound to the caller |
-   | `b"kind:sharedBufferFactory+bufferCreate"` | by kind and rights superset; ambiguity is refused |
-   | `b"executable:console"` / `b"channel:name"` | boot-layout roles — bootstrap instance only |
-   | `b"notification:my-signal+signal"` | a notification binding by role |
-   | `b"minted:name"` / `b"owned-minted:name"` | a minted binding |
+The builder assigns unpinned slots by grant name within the holder, and a spec
+edit can move them. A resolved name cannot go stale.
 
-   Prefer this. Unpinned slots are assigned deterministically by grant name
-   within the holder, and a spec edit can move them; a resolved name cannot
-   go stale.
+An older component can compile a slot number instead (`const CARRIER_SLOT: u32 =
+0;`). A `slotPins` entry with `reason = "componentAbi"` then keeps the grant at
+that number. Do not add one: `just composition_inventory_check` refuses a
+`componentAbi` pin that `scripts/lib/component_abi_pins.py` does not list.
 
 Fixed slots you never declare: `ROOT_SERVICE_SLOT = 1` (your badged root
 endpoint), console at 32, native endpoints from 33, a received transferred
