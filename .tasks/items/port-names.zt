@@ -15,6 +15,7 @@ item :: s.Item = (h.task "01a2d094-4c35-708b-86da-1553a15dbfa4" "port-names" "pl
       "contracts/system-spec/v1/systems/sel4-port-names.zti";
       "contracts/generation-manifest/v1/compositions/sel4-port-names.zti";
       "contracts/system-image-closure/v3/closures/sel4-port-names.zti";
+      "contracts/system-test-run/v2/runs/sel4-port-names.zti";
       "contracts/composition-inventory/v1/inventory.zti";
       "Cargo.toml";
       "Cargo.lock";
@@ -70,7 +71,7 @@ item :: s.Item = (h.task "01a2d094-4c35-708b-86da-1553a15dbfa4" "port-names" "pl
     decisions = {
       h.decided "naming-rule"
         "The root resolves port:X for the instance I to the grant I-X among the bindings of I."
-        "240 of the 406 endpoint grants in the system specs at 84b1f7961 already start with the name of one of their holders, and the rule changes no boot format"
+        "240 of the 406 endpoint grants in the system specs at 52611ed84 already start with the name of one of their holders, and the rule changes no boot format"
         (h.fromHuman "用命名規則 (Recommended)" "Claude Code session cfe8ae5b-fa0b-40cc-9a31-92dc45eb2bd4, 2027-01-01, choosing the naming rule over a port table in the boot format")
         { "a-port-reaches-its-own-grant"; "no-other-name-resolves"; };
       h.decided "the-witness-names-the-sender"
