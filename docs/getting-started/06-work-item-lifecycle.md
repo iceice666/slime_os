@@ -163,6 +163,8 @@ or a terminal item nobody superseded.
 4. It runs the closeout bot.
 
 A record stays valid until an input of its target changes the closure digest.
+An exam can name a system-image closure whose source is not on `main` yet. The
+digest then lists that image as `missing`, and it changes when the source lands.
 `passed` comes from the exit status, never from the checker's own report.
 A record from a dirty tree cannot be published.
 
