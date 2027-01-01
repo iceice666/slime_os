@@ -71,6 +71,10 @@ const COMPILE_TIME_KNOBS: &[&str] = &[
     "SLIME_ZENOH_HOLDERS",
     "SLIME_ZENOH_ROWS",
     "SLIME_ZENOH_PAYLOAD",
+    "SLIME_ZENOH_BATCH",
+    "SLIME_ZENOH_KEYS",
+    "SLIME_ZENOH_SUBSCRIBERS",
+    "SLIME_ZENOH_TIMEOUT",
 ];
 
 /// Select the component target's linker script and propagate the build knobs.

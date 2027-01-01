@@ -58,20 +58,43 @@ impl LinkLimits {
     }
 }
 
-/// The configuration the Zenoh service builds its link and its session from, for a sample of `payload_bytes`: a heap link of a
-/// batch of 2048 bytes that joins the fragments of a sample, 2 keys, 2 subscribers of the peer, 3 subscriptions of its own and one
-/// run. The heap is the one the arithmetic requires for that payload: two notices for each of the 4 samples the owner may hold,
-/// and one message in progress.
+/// The figures of the service's link that a generation may declare beside the sample size: the batch the link announces, the
+/// keys and the subscribers of the peer its session holds, and how long a message being joined waits for its next fragment.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LinkFigures {
+    pub batch_bytes: usize,
+    pub max_keys: usize,
+    pub max_subscribers: usize,
+    pub reassembly_timeout_ms: u64,
+}
+
+/// The figures a service built without a declaration uses.
+pub const DEFAULT_FIGURES: LinkFigures = LinkFigures {
+    batch_bytes: 2048,
+    max_keys: 2,
+    max_subscribers: 2,
+    reassembly_timeout_ms: 5000,
+};
+
+/// The configuration the Zenoh service builds its link and its session from, for a sample of `payload_bytes` and the default
+/// figures: a heap link of a batch of 2048 bytes that joins the fragments of a sample, 2 keys, 2 subscribers of the peer, 3
+/// subscriptions of its own and one run. The heap is the one the arithmetic requires for that payload: two notices for each of
+/// the 4 samples the owner may hold, and one message in progress.
 pub const fn service(payload_bytes: u64) -> LinkLimits {
+    service_with(payload_bytes, DEFAULT_FIGURES)
+}
+
+/// The configuration of [`service`] for the link figures a generation declares.
+pub const fn service_with(payload_bytes: u64, figures: LinkFigures) -> LinkLimits {
     let limits = Limits {
         name: "service",
         mode: Mode::Heap,
-        batch_bytes: 2048,
+        batch_bytes: figures.batch_bytes,
         payload_bytes,
-        max_keys: 2,
-        max_subscribers: 2,
+        max_keys: figures.max_keys,
+        max_subscribers: figures.max_subscribers,
         outstanding_samples: 4,
-        reassembly_timeout_ms: 5000,
+        reassembly_timeout_ms: figures.reassembly_timeout_ms,
         heap_bytes: 0,
         stack_bytes: 65_536,
         ..DEMO

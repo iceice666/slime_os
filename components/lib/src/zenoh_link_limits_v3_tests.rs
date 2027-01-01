@@ -116,3 +116,41 @@ fn the_service_follows_its_payload() {
         ));
     }
 }
+
+// The lines of this test carry the marker `figures`, so neither the reader exam nor the payload exam sees them.
+fn figures_line(text: &str) {
+    println!("[zenoh-exam] figures {text}");
+}
+
+#[test]
+fn the_service_follows_its_figures() {
+    // The configuration of the service for each set of link figures: the figures it holds, the figures the session it describes
+    // holds, and the heap, which the figures do not change.
+    for (batch_bytes, max_keys, max_subscribers, reassembly_timeout_ms) in
+        [(2048usize, 2usize, 2usize, 5000u64), (1024, 1, 1, 100), (4096, 8, 4, 60000)]
+    {
+        let built = service_with(
+            8176,
+            LinkFigures {
+                batch_bytes,
+                max_keys,
+                max_subscribers,
+                reassembly_timeout_ms,
+            },
+        );
+        let limits = built.lanes.limits;
+        let params = built.params();
+        figures_line(&format!(
+            "follows {} {} {} {} {} {} {} {} {}",
+            limits.batch_bytes,
+            limits.max_keys,
+            limits.max_subscribers,
+            limits.reassembly_timeout_ms,
+            usize::from(params.announced),
+            params.aliases,
+            params.per_side,
+            params.timeout_ms,
+            limits.heap_bytes
+        ));
+    }
+}

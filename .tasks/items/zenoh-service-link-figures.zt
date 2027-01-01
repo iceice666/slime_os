@@ -5,6 +5,7 @@ item :: s.Item = (h.task "01a2d0a0-7d2f-71e7-95ce-85b40718c95c" "zenoh-service-l
   "The link figures of the Zenoh service come from the manifest"
   "The batch the Zenoh service's link announces (2048), the key aliases (2), the subscribers of its peer (2) and the reassembly timeout (5000 ms) are literals of `service()` in `zenoh_link_limits_v3.rs`, and `main.rs` repeats the first three in the type of its `Link`. The service is built for the sample size of its manifest, and these four figures are the next values that a generation may want to state. This item adds an optional `zenohLink` record to the service instance of the generation manifest and of the system spec, makes the image builder export its four fields, and makes `main.rs` and a function `service_with` of the library build the link from them. A service that declares no record is built with the figures it had.")
   with {
+    intent = #active;
     depends = {
       "01a2cb85-a635-7496-b515-084b57cd7e97";
       "01a2ccbe-8e2e-7673-8d3a-872782ddef07";
