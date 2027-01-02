@@ -1,0 +1,85 @@
+s ::= import "./schema.zt";
+h ::= import "./helpers.zt";
+
+item :: s.Item = (h.task "01a2d563-69ab-7334-a11a-d84a3701a975" "zenoh-server-chunks-v3" "zenoh-service-client"
+  "The Zenoh service serves a take and a publication of any number of chunks, to a holder of version 1, 2 or 3"
+  "The version 2 server serves a sample of at most 8176 bytes in two chunks, and it gives up a publication after 8 pump rounds, which carry about 14000 bytes of fragments. The human chose no arbitrary ceiling and no cap, so the sizes of the service follow the generation. This item adds a version 3 server beside the version 1 and 2 servers. A take and a publication move one sample as one request for each chunk it needs, in order. The stage the caller lends holds the whole sample, and the function `stage_bytes` gives its size for a declared sample size. The server allows a publication a number of pump rounds that follows the length of the sample and the batch of the link, and not a constant. It answers a request of version 1 in version 1 and a request of version 2 in version 2, and holds a holder of version 2 to its own largest sample. The version 1 and 2 servers and their exams do not change.")
+  with {
+    depends = { "01a2ca60-6cb1-7377-a694-1205b2d5af3b"; "01a2a33a-b30e-74a2-9cb0-b69f494a5d61"; "01a2a6d1-fcd7-715b-bc13-1f34656027ab"; "01a2bb49-6a25-737a-bb9b-819dc42a7fda"; };
+    owns = {
+      "components/lib/src/zenoh_service_server_v3.rs";
+      "components/lib/src/zenoh_service_server_v3/**";
+      "components/lib/src/lib.rs";
+    };
+    nonGoals = {
+      h.nonGoal "A change to `ServerV2`, `Server`, their exams or `zenoh_service_server_v2.rs`. A holder of version 1 or 2 keeps its own limits." h.agentDefault;
+      h.nonGoal "`components/services/zenoh-service/src/holders.rs` and `main.rs`. Lane A's sizing item chooses which server answers and sizes the stages with `stage_bytes`, and no booted exchange is claimed here." h.agentDefault;
+      h.nonGoal "A link batch other than 2048 bytes. The exam measures the rounds on one link with a batch of 2048, so the bound's margin of 4 rounds is a measured figure with slack for that link and is not shown for another." h.agentDefault;
+      h.nonGoal "A stream slower than one send in two. The exam runs a stream that takes none and a stream that takes one in two, and it shows no case of a slower live stream." h.agentDefault;
+      h.nonGoal "A sample of more than 33 chunks, 131072 bytes. The exam moves that sample, and the loops have no constant that stops there, but no larger sample is shown." h.agentDefault;
+      h.nonGoal "More than one request outstanding for a holder, and a retry of a refused chunk. A refusal drops the staged sample, and the holder decides whether to send it again." h.agentDefault;
+      h.nonGoal "A change to the core, the link or the client adapters." h.agentDefault;
+    };
+    decisions = {
+      h.decided "the-stage-holds-the-whole-sample"
+        "`stage_bytes(sample_bytes)` returns `sample_bytes`. A publication stages every chunk and sends the whole sample from the stage, and a take stages what a sample has beyond its first chunk."
+        "the publish path appends each chunk behind the last and reads the sample back from the stage, so it needs the whole sample. One function states the size, so a later change that stages less changes one place"
+        h.agentDefault
+        { "the-stage-holds-the-whole-sample"; };
+      h.decided "the-pump-bound-follows-the-length"
+        "A publication may take `ceil(length / fragment) + 4` pump rounds, where a fragment is the send body of the link less 8 bytes of framing. The margin of 4 is the author's figure: the rounds measured for each length equal `ceil(length / 2038)`, and 4 is slack above them."
+        "each round queues one fragment, so the rounds a sample needs grow with its length, and a constant of 8 refused a sample of 65536 bytes as a closed link. The margin is not derived, and the exam shows one live stream that needs the full count and none that needs more"
+        h.agentDefault
+        { "the-pump-rounds-follow-the-length"; };
+      h.decided "a-holder-of-version-two-keeps-its-limit"
+        "A request of version 2 is answered in version 2 and refused above 8176 bytes, as `ServerV2` refuses it. A request of version 3 is refused only above what its fields carry, 268435440 bytes."
+        "a holder of version 2 was built for two chunks, and the service serves every holder through one server. The limit of 8176 is stated in the schema of version 2, which is not edited"
+        h.agentDefault
+        { "a-holder-of-version-two-keeps-its-limit"; };
+      h.decided "the-server-is-a-copy-of-version-two"
+        "`ServerV3` is a new module copied from `ServerV2`, and version 2 is not edited."
+        "the exam of version 2 pins two chunks, 132 cases and 324 controls, and a grader changes only from a new item"
+        (h.fromHuman "Copy to new v3 modules" "Board answer, 2027-01-01")
+        { "a-take-is-a-request-for-each-chunk"; };
+    };
+    requirements = {
+      h.req "a-take-is-a-request-for-each-chunk"
+        "A holder takes a sample of 4, 4080, 4081, 8176, 8177, 12272, 65536 and 131072 bytes from a core over a link that reassembles fragments, after a peer sent it as a Put. It takes 1, 1, 2, 2, 3, 3, 17 and 33 requests. Chunk 0 writes the 16-byte header and up to 4080 payload bytes and states the whole length, with the more flag when the sample is longer. Each later chunk writes up to 4096 bytes, states the same length, and carries the more flag on every chunk but the last. Every request, completion and page is the bytes the version 3 layout and the seeded payload give."
+        { "zenoh_service_server_v3_check"; };
+      h.req "a-half-taken-sample-is-whole"
+        "Five publications by another holder arrive between the two chunks of a take of 8176 bytes. The ring drops its oldest sample and says so once, and chunk 1 still returns the rest of the sample that chunk 0 began. A take whose buffer is smaller than the next sample is refused as too large and leaves the sample in the ring, and the same sample is taken whole by a later take."
+        { "zenoh_service_server_v3_check"; };
+      h.req "a-publication-leaves-after-its-last-chunk"
+        "A holder publishes a sample of 4, 4080, 4081, 8176, 8177, 12272, 65536 and 131072 bytes in 1, 1, 2, 2, 3, 3, 17 and 33 requests. Every chunk but the last is answered with the more flag and reaches nobody. The last chunk reaches two holders and the peer, and the exam reads each holder's take and the peer's own link, which reports the length, digest and sequence of the payload it joined, so a delivery is not judged by the server's own completion."
+        { "zenoh_service_server_v3_check"; };
+      h.req "the-pump-rounds-follow-the-length"
+        "A sample over one frame leaves as fragments in `ceil(length / 2038)` pump rounds on the exam's link, which has a batch of 2048 bytes, and never in more than that count and 4. A publication of 131072 bytes is accepted, and a publication that takes the 8 rounds of version 2 or more than its bound is refused by the judge. A stream that takes no byte is closed by the link's retry limit after 2 rounds, inside the bound of every length, and reaches no ring. A stream that takes one send in two delivers a sample of 8177 bytes in 5 rounds and one of 65536 bytes in 33, inside bounds of 9 and 37."
+        { "zenoh_service_server_v3_check"; };
+      h.req "the-stage-holds-the-whole-sample"
+        "`stage_bytes` of a declared sample size of 1, 4080, 8176 and 131072 bytes is that size. A control refuses a line that says the stage holds less than the sample."
+        { "zenoh_service_server_v3_check"; };
+      h.req "a-refused-chunk-drops-the-sample"
+        "A chunk out of order, repeated, with another sequence, total or row, a later chunk that is short, a chunk past the last, a first chunk that is short, a total above what the fields carry, a row the holder lacks and a row it may not publish are each refused, and a line after each says that nothing is staged. A holder that is lost with a first chunk staged drops it and is refused from then on."
+        { "zenoh_service_server_v3_check"; };
+      h.req "a-holder-of-version-two-keeps-its-limit"
+        "A holder of version 2 publishes 8176 bytes in two chunks and is answered in version 2. A total of 8177 from version 2 is refused as malformed, and the same total from version 3 is served. A take of a holder of version 2 that names a buffer of 8177 bytes is refused."
+        { "zenoh_service_server_v3_check"; };
+      h.req "a-holder-of-version-one-is-answered-in-version-one"
+        "A request of version 1 is answered in version 1 with no chunk. For attach, a publication of 3 and 10 bytes, a take, an empty take, a take into a page that is too small and its retry, a publication with no row, an ungranted row, a take with a sequence and an unknown operation, the completion and the page are the bytes the version 1 server gives. A publication of 4080 bytes needs fragments, and the version 1 server refuses it as a closed link because it pumps with no heap, while this server serves it."
+        { "zenoh_service_server_v3_check"; };
+      h.req "exported-through-the-crate"
+        "`components/lib/src/lib.rs` holds the export of the version 3 server once, as a line of its own with no attribute above it. Twelve corrupted files are each refused."
+        { "zenoh_service_server_v3_check"; };
+      h.req "controls-are-refused"
+        "The judge refuses 857 corruptions before it runs any Rust. They are 790 transcript edits, 23 edits of one line, 26 completions the adapter must refuse, 6 corrupted layouts and 12 corrupted exports. No two controls are the same corruption, and no line of the exam repeats another apart from the two holders' attaches in the second service."
+        { "zenoh_service_server_v3_check"; };
+    };
+    acceptance = {
+      h.observedWhere "zenoh_service_server_v3_check" {
+        h.count "casesObserved" 391;
+        h.count "negativeControlsRefused" 857;
+      };
+    };
+  };
+
+item
