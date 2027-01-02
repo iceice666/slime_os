@@ -1095,7 +1095,7 @@ def derive_manifest(system: CompiledSystem) -> dict:
             "name": name,
             "owner": declared.get("owner", component["owner"]),
         }
-        for field in ("priority", "extraThreads", "workerPriority", "zenohLimits", "zenohLink"):
+        for field in ("priority", "extraThreads", "workerPriority", "zenohLimits", "zenohLink", "zenohIdentity"):
             if field in declared:
                 instance[field] = declared[field]
         instances.append(instance)
@@ -1328,6 +1328,8 @@ def derive_manifest(system: CompiledSystem) -> dict:
             _fail(f"zenohLimits: {error}")
     if any(name != "zenoh-service" for name in (entry["name"] for entry in resolved_instances(spec) if entry.get("zenohLink") is not None)):
         _fail("zenohLink: only the zenoh-service instance builds its session from link figures")
+    if any(name != "zenoh-service" for name in (entry["name"] for entry in resolved_instances(spec) if entry.get("zenohIdentity") is not None)):
+        _fail("zenohIdentity: only the zenoh-service instance announces an identity")
     # The service reads its limits at start and has no other path, so a composition that runs it declares them.
     if "zenoh-service" in instance_names(spec) and not limited:
         _fail("zenohLimits: an instance named zenoh-service reads the limits record, so the composition must declare it")

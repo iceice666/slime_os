@@ -863,6 +863,16 @@ zenoh_service_payload_check:
 zenoh_service_figures_check:
     python3 scripts/check/check-zenoh-profile0.py --slice figures
 
+# Judges that the identity of the Zenoh service comes from the generation's manifest: its zenoh id, its lease and the peer it dials.
+# The judge reads the declarations of the builder, the knob list of build-support, main.rs, the parsers of zenoh_identity.rs and both
+# schemas, and runs the builder function on synthetic manifests: it exports the identity a service declares and the address and the port
+# of the destination row of the service, and refuses a zenoh id, a lease, an address or a port that is malformed. A Rust test of the
+# library prints what the parsers make of several texts. The expectation is scripts/lib/zenoh_identity_exam.py. The recipe fails
+# until the implementation lands.
+[group('hardware')]
+zenoh_service_identity_check:
+    python3 scripts/check/check-zenoh-profile0.py --slice identity
+
 # Judges the Zenoh service core over a link. The core queues a declaration or a publication through the
 # link's single send slot and delivers to its rings after the slot flushed. The judge reads what the Rust
 # test prints. The expectation is scripts/lib/zenoh_service_link_exam.py. The subscribers, links and
