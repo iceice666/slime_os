@@ -40,7 +40,7 @@ const fn hex_digit(digit: u8) -> u8 {
 pub const fn zid(text: &str) -> Zid {
     let digits = text.as_bytes();
     assert!(
-        digits.len() >= 2 && digits.len() % 2 == 0,
+        digits.len() >= 2 && digits.len().is_multiple_of(2),
         "a zid is an even number of hex digits, at least 2"
     );
     assert!(
