@@ -222,6 +222,7 @@ import zenoh_client_v2_exam
 import zenoh_client_v2_io_exam
 import zenoh_client_v2_wire_exam
 import zenoh_client_v3_exam
+import zenoh_client_v3_io_exam
 import zenoh_client_abort_exam
 import zenoh_client_io_exam
 import zenoh_client_wire_exam
@@ -5452,6 +5453,74 @@ def client_v2_io_main(controls_only: bool) -> int:
     return 0
 
 
+CLIENT_V3_IO_TEST = "zenoh_service_client_v3::tests::the_client_exam"
+
+
+def run_client_v3_io() -> list[str]:
+    """The proto crate's test of the chunked client adapter, run alone: the adapter is compiled into it by path,
+    against a stand-in runtime."""
+    host = subprocess.run(["rustc", "-vV"], capture_output=True, text=True, check=True)
+    target = next(line.split(": ", 1)[1] for line in host.stdout.splitlines() if line.startswith("host: "))
+    command = [
+        "cargo", "test", "--target", target, "-p", "slime-proto", "--test", "zenoh_service_client_v3",
+        "--", "--nocapture", "--test-threads=1",
+    ]
+    result = subprocess.run(command, cwd=ROOT / "components", capture_output=True, text=True, env={**_os.environ})
+    output = result.stdout + result.stderr
+    if result.returncode != 0:
+        _sys.stderr.write(output[-4000:])
+        fail(f"{' '.join(command)} exited {result.returncode}")
+    if CLIENT_V3_IO_TEST not in tests_passed(output):
+        fail(f"client-v3-io: the exam's test did not run and pass: {CLIENT_V3_IO_TEST}")
+    return exam_lines(result.stdout)
+
+
+def client_v3_io_main(controls_only: bool) -> int:
+    exam = zenoh_client_v3_io_exam
+    schema = zenoh_client_v3_exam
+    wire = zenoh_client_v2_wire_exam
+    if CLIENT_V3_IO_TEST in tests_passed(""):
+        fail("control: a run with the client v3 exam test missing was read as complete")
+    try:
+        schema_controls, schema_facts = schema.all_controls(), len(schema.facts())
+        wire_controls = wire.all_controls()
+        wire_positive, wire_refusals = wire.judge(wire.good_lines())
+        exam.check_sizes()
+    except (schema.ChunkError, wire.WireError, exam.ClientIoError) as error:
+        fail(str(error))
+    if schema_facts != schema.PINNED_CASES or schema_controls != schema.PINNED_CONTROLS:
+        fail(f"client v3 schema: {schema_facts} facts and {schema_controls} controls, the checker pins {schema.PINNED_CASES} and {schema.PINNED_CONTROLS}")
+    if wire_positive + wire_refusals != wire.PINNED_CASES or wire_controls != wire.PINNED_CONTROLS:
+        fail(f"client v2 wire: {wire_positive + wire_refusals} cases and {wire_controls} controls, the checker pins {wire.PINNED_CASES} and {wire.PINNED_CONTROLS}")
+    try:
+        refused_controls = exam.all_controls()
+        positive, refusals = exam.judge(exam.good_lines())
+    except (exam.ClientIoError, wire.WireError) as error:
+        fail(str(error))
+    if positive + refusals != exam.PINNED_CASES:
+        fail(f"client-v3-io: an honest transcript is {positive + refusals} cases, the checker pins {exam.PINNED_CASES}")
+    if refused_controls != exam.PINNED_CONTROLS:
+        fail(f"client-v3-io: {refused_controls} controls, the checker pins {exam.PINNED_CONTROLS}")
+    if controls_only:
+        print(f"zenoh profile 0 client-v3-io judge: refused {refused_controls} corrupted records")
+        return 0
+    # The adapter and its stand-in read the committed constants and wire records. A stale one they share passes every
+    # transcript, so each committed file is compared with its renderer first.
+    try:
+        schema.check_generated()
+        wire.check_generated()
+        wire.check_exports()
+        wire.judge(run_client_v2_wire())
+        exam.check_export()
+        positive, refusals = exam.judge(run_client_v3_io())
+    except (exam.ClientIoError, wire.WireError, schema.ChunkError) as error:
+        fail(str(error))
+    print(f"[zenoh-profile0] slice=client-v3-io cases={positive + refusals} refusals={refusals} controls={refused_controls}")
+    devloop_observations.record(casesObserved=positive + refusals, negativeControlsRefused=refused_controls)
+    print("zenoh profile 0 client-v3-io check: the adapter moves a sample in chunks, bounds every request, checks every answer and returns every loan")
+    return 0
+
+
 CLIENT_ABORT_TEST = "zenoh_service_client::tests::the_abort_exam"
 ABORT_LINE = re.compile(r"\[zenoh-abort\] (.*)$")
 
@@ -7611,7 +7680,7 @@ def linkstate_main(controls_only: bool) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--slice", choices=(*JUDGES, "composition", "xcheck", "stock", "links", "undeclare", "wildcard", "liveliness", "queries", "tokens", "rmw", "rmw-graph", "rmw-link", "rmw-data", "rmw-data-link", "rmw-client", "rmw-router-link", "rmw-graph-client", "limits-honor", "counts", "payload", "figures", "identity", "sample-bound", "heap-wiring", "rmw-service", "rmw-service-link", "rmw-caller", "rmw-durability", "rmw-durability-link", "rmw-link-caller", "rmw-router-forward", "rmw-router-decoder", "rmw-router-session", "rmw-router-link-forward", "rmw-router-pair", "rmw-shared-io", "rmw-client-put", "rmw-graph-put", "rmw-graph-token", "rmw-graph-interest", "rmw-graph-match", "rmw-leb64", "rmw-token", "rmw-entity", "rmw-nodes", "rmw-topics", "rmw-live", "rmw-discover", "rmw-parity-live", "rmw-component", "rmw-peer", "rmw-booted", "router-boot", "router-pair-boot", "subscribers", "qos", "congestion", "priorities", "best-effort", "send-window", "lanes", "link-limits-v3", "grants", "client", "client-v2", "client-v3", "client-v2-io", "client-v2-wire", "client-wire", "client-io", "client-abort", "grants-table", "grants-reader", "server", "server-v2", "grading", "limits", "service-component", "service-booted", "service-peer", "service-four", "service-chunks", "service-fault", "service-hostile", "router", "router-link", "close-full", "scouting", "linkstate", "stack-boot", "stack-compositions", "reclaim-release", "service", "service-link", "service-ranges", "service-receive", "service-send", "stored-subscription", "holder-fault", "service-stack", "link-v3-reader", "lost-holder", "tls-dependency", "serial-frame", "serial-link", "serial-device", "serial-acceptor", "lease-start"), required=True)
+    parser.add_argument("--slice", choices=(*JUDGES, "composition", "xcheck", "stock", "links", "undeclare", "wildcard", "liveliness", "queries", "tokens", "rmw", "rmw-graph", "rmw-link", "rmw-data", "rmw-data-link", "rmw-client", "rmw-router-link", "rmw-graph-client", "limits-honor", "counts", "payload", "figures", "identity", "sample-bound", "heap-wiring", "rmw-service", "rmw-service-link", "rmw-caller", "rmw-durability", "rmw-durability-link", "rmw-link-caller", "rmw-router-forward", "rmw-router-decoder", "rmw-router-session", "rmw-router-link-forward", "rmw-router-pair", "rmw-shared-io", "rmw-client-put", "rmw-graph-put", "rmw-graph-token", "rmw-graph-interest", "rmw-graph-match", "rmw-leb64", "rmw-token", "rmw-entity", "rmw-nodes", "rmw-topics", "rmw-live", "rmw-discover", "rmw-parity-live", "rmw-component", "rmw-peer", "rmw-booted", "router-boot", "router-pair-boot", "subscribers", "qos", "congestion", "priorities", "best-effort", "send-window", "lanes", "link-limits-v3", "grants", "client", "client-v2", "client-v3", "client-v2-io", "client-v3-io", "client-v2-wire", "client-wire", "client-io", "client-abort", "grants-table", "grants-reader", "server", "server-v2", "grading", "limits", "service-component", "service-booted", "service-peer", "service-four", "service-chunks", "service-fault", "service-hostile", "router", "router-link", "close-full", "scouting", "linkstate", "stack-boot", "stack-compositions", "reclaim-release", "service", "service-link", "service-ranges", "service-receive", "service-send", "stored-subscription", "holder-fault", "service-stack", "link-v3-reader", "lost-holder", "tls-dependency", "serial-frame", "serial-link", "serial-device", "serial-acceptor", "lease-start"), required=True)
     parser.add_argument("--controls-only", action="store_true")
     parser.add_argument("--save", type=_Path, help="with --slice service-chunks: save the transcript the judge reads into this new directory")
     parser.add_argument("--replay", type=_Path, help="with --slice service-chunks: judge a saved transcript; builds and boots nothing")
@@ -7736,6 +7805,8 @@ def main() -> int:
         return client_main(arguments.controls_only)
     if arguments.slice == "client-v2-io":
         return client_v2_io_main(arguments.controls_only)
+    if arguments.slice == "client-v3-io":
+        return client_v3_io_main(arguments.controls_only)
     if arguments.slice == "client-v2-wire":
         return client_v2_wire_main(arguments.controls_only)
     if arguments.slice == "client-v2":
