@@ -313,6 +313,12 @@ SystemZenohLink :: type {
   reassemblyTimeoutMs : Int;
 };
 
+-- The identity of the Zenoh service, as `ZenohIdentityEntry`. Only the instance named `zenoh-service` may declare it.
+SystemZenohIdentity :: type {
+  zid : Text;
+  leaseMs : Int;
+};
+
 -- Application bindings and exact local listener policy, distinct from remote destinations.
 SystemNetworkApplication :: type {
   holder : Text;
@@ -556,6 +562,7 @@ SystemInstance :: type {
   lifetime? : Text;
   zenohLimits? : SystemZenohLimits;
   zenohLink? : SystemZenohLink;
+  zenohIdentity? : SystemZenohIdentity;
   dependencies? : List Text;
   bufferBytePages? : Int;
   bufferCount? : Int;
@@ -717,6 +724,7 @@ FromData @SystemEntropyAuthority :: derive
 FromData @SystemZenohGrant :: derive
 FromData @SystemZenohLimits :: derive
 FromData @SystemZenohLink :: derive
+FromData @SystemZenohIdentity :: derive
 FromData @SystemBlockRingAuthority :: derive
 FromData @SystemWaitSetSource :: derive
 FromData @SystemSchedulingClassBand :: derive
@@ -827,6 +835,7 @@ decodeSystemSpec :: Data -> Validation DecodeIssue SystemSpec
   SystemZenohGrant =;
   SystemZenohLimits =;
   SystemZenohLink =;
+  SystemZenohIdentity =;
   SystemBlockRingAuthority =;
   SystemWaitSetSource =;
   SystemSchedulingClassBand =;
