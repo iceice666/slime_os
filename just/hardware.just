@@ -817,6 +817,16 @@ zenoh_service_chunks_check:
 zenoh_service_limits_honor_check:
     python3 scripts/check/check-zenoh-profile0.py --slice limits-honor
 
+# Judges the version 3 server half of the Zenoh service client protocol, which serves a take and a publication in as many chunks as
+# the sample needs, over a real core and a link that reassembles fragments. The judge reads what the Rust test prints and writes
+# every request, completion and page from the version 3 layout. It requires the rounds a publication may take to follow its length
+# and the batch of the link, a holder of version 2 to keep its own largest sample, and a holder of version 1 to get the bytes the
+# version 1 server gives, except for the one publication that needs fragments. The expectation is
+# scripts/lib/zenoh_server_v3_exam.py. The recipe fails until the server lands.
+[group('hardware')]
+zenoh_service_server_v3_check:
+    python3 scripts/check/check-zenoh-profile0.py --slice server-v3
+
 # Judges that the Zenoh service is wired for 8176-byte samples over a heap link. The judge reads the declarations of `main.rs`,
 # `holders.rs` and `SERVICE`: the heap link, a payload of 8176, a stack of 65536, the arena, the heap and the stages as statics,
 # and the version 2 server with the heap. A declaration shows that code exists and not what it does, so the booted checks of the

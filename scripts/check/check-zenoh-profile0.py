@@ -230,6 +230,7 @@ import zenoh_grants_reader_exam
 import zenoh_grading_exam
 import zenoh_server_exam
 import zenoh_server_v2_exam
+import zenoh_server_v3_exam
 import zenoh_holder_fault_exam
 import zenoh_lost_holder_exam
 import zenoh_tls_dependency_exam
@@ -5749,6 +5750,64 @@ def server_v2_main(controls_only: bool) -> int:
     return 0
 
 
+SERVER_V3_PINNED_CASES = 391
+SERVER_V3_PINNED_CONTROLS = 867
+
+
+def run_server_v3() -> list[str]:
+    """The component library's test of the version 3 server half, run alone with `--lib` and `--exact`. The test drives a
+    real core over a link that reassembles fragments, so the run needs no other crate and no neighbour exam."""
+    exam = zenoh_server_v3_exam
+    host = subprocess.run(["rustc", "-vV"], capture_output=True, text=True, check=True)
+    target = next(line.split(": ", 1)[1] for line in host.stdout.splitlines() if line.startswith("host: "))
+    command = [
+        "cargo", "test", "--target", target, "-p", "slime-components", "--no-default-features", "--lib",
+        "--", "--exact", exam.TEST, "--nocapture", "--test-threads=1",
+    ]
+    result = subprocess.run(command, cwd=ROOT / "components", capture_output=True, text=True, env={**_os.environ})
+    output = result.stdout + result.stderr
+    if result.returncode != 0:
+        _sys.stderr.write(output[-4000:])
+        fail(f"{' '.join(command)} exited {result.returncode}")
+    if not server_run_is_scoped(output, exam.TEST):
+        fail(f"server-v3: the run was not of {exam.TEST} alone")
+    return exam.exam_lines(result.stdout)
+
+
+def server_v3_main(controls_only: bool) -> int:
+    exam = zenoh_server_v3_exam
+    test = exam.TEST
+    alone = f"test {test} ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored\n"
+    two_tests = f"test {test} ... ok\ntest other ... ok\n\ntest result: ok. 2 passed; 0 failed; 0 ignored\n"
+    if not server_run_is_scoped(alone, test):
+        fail("control: a run of the server v3 test alone was read as not scoped")
+    for label, text in (("a run of two tests", two_tests), ("an empty run", "")):
+        if server_run_is_scoped(text, test):
+            fail(f"control: {label} was read as scoped")
+    try:
+        exam.check_sizes()
+        positive, refusals = exam.judge(exam.honest_run())
+        refused_controls = exam.all_controls()
+    except (exam.ServerV3ExamError, zenoh_client_wire_exam.WireError) as error:
+        fail(str(error))
+    if positive + refusals != SERVER_V3_PINNED_CASES:
+        fail(f"server-v3: an honest transcript is {positive + refusals} cases, the checker pins {SERVER_V3_PINNED_CASES}")
+    if refused_controls != SERVER_V3_PINNED_CONTROLS:
+        fail(f"server-v3: {refused_controls} controls, the checker pins {SERVER_V3_PINNED_CONTROLS}")
+    if controls_only:
+        print(f"zenoh profile 0 server-v3 judge: refused {refused_controls} corrupted records")
+        return 0
+    try:
+        exam.check_export()
+        positive, refusals = exam.judge(run_server_v3())
+    except (exam.ServerV3ExamError, zenoh_client_wire_exam.WireError) as error:
+        fail(str(error))
+    print(f"[zenoh-profile0] slice=server-v3 cases={positive + refusals} refusals={refusals} controls={refused_controls}")
+    devloop_observations.record(casesObserved=positive + refusals, negativeControlsRefused=refused_controls)
+    print("zenoh profile 0 server-v3 check: the server serves a take and a publication in any number of chunks, bounds the pump rounds by the length of the sample, holds a holder of version 2 to its own limit, and answers a holder of version 1 as version 1")
+    return 0
+
+
 LIMITS_HONOR_PINNED_CASES = 32
 LIMITS_HONOR_PINNED_CONTROLS = 134
 
@@ -7680,7 +7739,7 @@ def linkstate_main(controls_only: bool) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--slice", choices=(*JUDGES, "composition", "xcheck", "stock", "links", "undeclare", "wildcard", "liveliness", "queries", "tokens", "rmw", "rmw-graph", "rmw-link", "rmw-data", "rmw-data-link", "rmw-client", "rmw-router-link", "rmw-graph-client", "limits-honor", "counts", "payload", "figures", "identity", "sample-bound", "heap-wiring", "rmw-service", "rmw-service-link", "rmw-caller", "rmw-durability", "rmw-durability-link", "rmw-link-caller", "rmw-router-forward", "rmw-router-decoder", "rmw-router-session", "rmw-router-link-forward", "rmw-router-pair", "rmw-shared-io", "rmw-client-put", "rmw-graph-put", "rmw-graph-token", "rmw-graph-interest", "rmw-graph-match", "rmw-leb64", "rmw-token", "rmw-entity", "rmw-nodes", "rmw-topics", "rmw-live", "rmw-discover", "rmw-parity-live", "rmw-component", "rmw-peer", "rmw-booted", "router-boot", "router-pair-boot", "subscribers", "qos", "congestion", "priorities", "best-effort", "send-window", "lanes", "link-limits-v3", "grants", "client", "client-v2", "client-v3", "client-v2-io", "client-v3-io", "client-v2-wire", "client-wire", "client-io", "client-abort", "grants-table", "grants-reader", "server", "server-v2", "grading", "limits", "service-component", "service-booted", "service-peer", "service-four", "service-chunks", "service-fault", "service-hostile", "router", "router-link", "close-full", "scouting", "linkstate", "stack-boot", "stack-compositions", "reclaim-release", "service", "service-link", "service-ranges", "service-receive", "service-send", "stored-subscription", "holder-fault", "service-stack", "link-v3-reader", "lost-holder", "tls-dependency", "serial-frame", "serial-link", "serial-device", "serial-acceptor", "lease-start"), required=True)
+    parser.add_argument("--slice", choices=(*JUDGES, "composition", "xcheck", "stock", "links", "undeclare", "wildcard", "liveliness", "queries", "tokens", "rmw", "rmw-graph", "rmw-link", "rmw-data", "rmw-data-link", "rmw-client", "rmw-router-link", "rmw-graph-client", "limits-honor", "counts", "payload", "figures", "identity", "sample-bound", "heap-wiring", "rmw-service", "rmw-service-link", "rmw-caller", "rmw-durability", "rmw-durability-link", "rmw-link-caller", "rmw-router-forward", "rmw-router-decoder", "rmw-router-session", "rmw-router-link-forward", "rmw-router-pair", "rmw-shared-io", "rmw-client-put", "rmw-graph-put", "rmw-graph-token", "rmw-graph-interest", "rmw-graph-match", "rmw-leb64", "rmw-token", "rmw-entity", "rmw-nodes", "rmw-topics", "rmw-live", "rmw-discover", "rmw-parity-live", "rmw-component", "rmw-peer", "rmw-booted", "router-boot", "router-pair-boot", "subscribers", "qos", "congestion", "priorities", "best-effort", "send-window", "lanes", "link-limits-v3", "grants", "client", "client-v2", "client-v3", "client-v2-io", "client-v3-io", "client-v2-wire", "client-wire", "client-io", "client-abort", "grants-table", "grants-reader", "server", "server-v2", "server-v3", "grading", "limits", "service-component", "service-booted", "service-peer", "service-four", "service-chunks", "service-fault", "service-hostile", "router", "router-link", "close-full", "scouting", "linkstate", "stack-boot", "stack-compositions", "reclaim-release", "service", "service-link", "service-ranges", "service-receive", "service-send", "stored-subscription", "holder-fault", "service-stack", "link-v3-reader", "lost-holder", "tls-dependency", "serial-frame", "serial-link", "serial-device", "serial-acceptor", "lease-start"), required=True)
     parser.add_argument("--controls-only", action="store_true")
     parser.add_argument("--save", type=_Path, help="with --slice service-chunks: save the transcript the judge reads into this new directory")
     parser.add_argument("--replay", type=_Path, help="with --slice service-chunks: judge a saved transcript; builds and boots nothing")
@@ -7867,6 +7926,8 @@ def main() -> int:
         return service_send_main(arguments.controls_only)
     if arguments.slice == "server-v2":
         return server_v2_main(arguments.controls_only)
+    if arguments.slice == "server-v3":
+        return server_v3_main(arguments.controls_only)
     if arguments.slice == "service-chunks":
         return service_chunks_main(arguments.controls_only, arguments.save, arguments.replay)
     if arguments.slice == "limits-honor":
