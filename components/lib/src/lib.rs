@@ -91,6 +91,8 @@ pub mod zenoh_service;
 pub mod zenoh_service_client;
 #[cfg(feature = "component-runtime")]
 pub mod zenoh_service_client_v2;
+#[cfg(feature = "component-runtime")]
+pub mod zenoh_service_client_v3;
 #[cfg(test)]
 mod zenoh_service_link;
 #[cfg(test)]
