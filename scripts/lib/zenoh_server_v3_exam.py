@@ -1,19 +1,21 @@
-"""Judge the version 2 server half of the Zenoh service client protocol from what the Rust test prints.
+"""Judge the version 3 server half of the Zenoh service client protocol from what the Rust test prints.
 
-`zenoh_service_server_v3.rs` answers the holder's chunked requests. It takes a take in one request or two, stages the first
-chunk of a publication and sends the sample after the last, and answers a request of version 1 as version 1. The test
+`zenoh_service_server_v3.rs` answers the holder's chunked requests. It takes a take and a publication in as many requests as the
+sample needs, stages each chunk of a publication and sends the sample after the last, allows a publication the pump rounds its
+length needs, holds a holder of version 2 to its own largest sample, and answers a request of version 1 as version 1. The test
 `zenoh_service_server_v3::tests::the_server_v3_exam` runs it over a real core and a link that reassembles fragments, with a
 peer that sends real fragmented Puts, and prints one `[zenoh-exam] serverv3 ...` line for each answer. This module owns what
 those lines must be, and nothing here reads the Rust:
 
-* every request and every completion, written with `struct` from the version 2 layout, and from the version 1 layout for a
+* every request and every completion, written with `struct` from the version 3 layout, and from the version 1 layout for a
   holder of version 1;
 * every payload, written from a seed, and the digest of every page the server wrote;
-* the rule that no completion the exam lists is one the version 2 adapter would refuse, restated here from the protocol;
+* the rule that no completion the exam lists is one the adapter of its version would refuse, restated here from the protocol;
 * which chunks the server refuses, by status, and that a refused chunk drops what was staged;
 * that a request of version 1 gets the bytes the version 1 server gives, except the one publication that needs fragments,
-  which the version 1 server refuses on a link that reassembles and the version 2 server serves;
-* that a publication of 8176 bytes leaves in no more pump rounds than the bound.
+  which the version 1 server refuses on a link that reassembles and the version 3 server serves;
+* that a publication leaves in the pump rounds its length needs, `ceil(length / 2038)` on the exam's link, and in no more than
+  its bound, and what a dead stream and a slow stream do.
 
 Like the other judges it is trusted only after it refuses a mutation of an honest transcript, and no two of its controls are
 the same corruption.
@@ -59,7 +61,7 @@ PUMP_MARGIN = 4
 # One fragment carries the batch body less the stream length and the fragment framing: 2048 - 2 - 8. The judge takes it from the
 # measured rounds, which are ceil(length / FRAGMENT) for each length the exam moves.
 FRAGMENT = 2038
-# The test's core: three holders, a ring of four, a cell of 16384 bytes. Holders 0 and 1 hold two rows each and both
+# The test's core: three holders, a ring of four, a cell of 262144 bytes. Holders 0 and 1 hold two rows each and both
 # subscribe the first key, so a publication on it reaches two holders and the peer.
 CELL = 262144
 HOLDERS = 3
@@ -118,13 +120,18 @@ def digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def _layouts(text: str | None) -> str:
+    """The layouts every record is written from: the schema of version 3, or the edited copy a control passes."""
+    return schema.SCHEMA.read_text(encoding="utf-8") if text is None else text
+
+
 def req(op: int, row: int = 0, chunk: int = 0, sequence: int = 0, total: int = 0, text: str | None = None, **change: object) -> bytes:
     values: dict[str, object] = {
         "magic": MAGIC, "version": 3, "op": op, "flags": 0, "row": row, "chunk": chunk, "sequence": sequence, "total": total,
         "reserved": bytes(8),
     }
     values.update(change)
-    return wire_exam.pack("ServiceRequest", values, text=text)
+    return wire_exam.pack("ServiceRequest", values, text=_layouts(text))
 
 
 def comp(op: int, status: int = OK, item: int = ITEM_NONE, row: int = 0, chunk: int = 0, length: int = 0, flags: int = 0, text: str | None = None, version: int = 3) -> bytes:
@@ -132,11 +139,11 @@ def comp(op: int, status: int = OK, item: int = ITEM_NONE, row: int = 0, chunk: 
         "magic": MAGIC, "version": version, "op": op, "item": item, "status": status, "row": row, "chunk": chunk, "length": length,
         "flags": flags,
     }
-    return wire_exam.pack("ServiceCompletion", values, text=text)
+    return wire_exam.pack("ServiceCompletion", values, text=_layouts(text))
 
 
 def header(sequence: int, timestamp: int, text: str | None = None) -> bytes:
-    return wire_exam.pack("SampleHeader", {"sequence": sequence, "timestamp": timestamp}, text=text)
+    return wire_exam.pack("SampleHeader", {"sequence": sequence, "timestamp": timestamp}, text=_layouts(text))
 
 
 def _unpack(data: bytes, layout_name: str, text: str | None) -> dict[str, int]:
@@ -432,12 +439,12 @@ def compat_lines() -> list[str]:
         _need(v1.client_accepts(two, v1.unpack_request(sent)["op"], None, v1.unpack_request(sent)["row"] if v1.unpack_request(sent)["op"] == p else None), f"a version 1 adapter would refuse {name}")
         out.append(
             f"{KIND} version-one {name} v1 completion {one.hex()} page {len(page_one)} {digest(page_one)} "
-            f"v2 completion {two.hex()} page {len(page_two)} {digest(page_two)}"
+            f"v3 completion {two.hex()} page {len(page_two)} {digest(page_two)}"
         )
 
     for holder, rows in ROWS_OF.items():
         reply = v1.completion(OP["attach"], length=rows)
-        out.append(f"{KIND} version-one attach {holder} v1 completion {reply.hex()} v2 completion {reply.hex()}")
+        out.append(f"{KIND} version-one attach {holder} v1 completion {reply.hex()} v3 completion {reply.hex()}")
     stored = v1.completion(p, row=0, length=REACHED, flags=FLAG_PEER_SENT)
     both("publish-3", v1.request(p, 0, 5), stored, stored)
     page = header(5, 100) + bytes([1, 2, 3])
@@ -446,13 +453,13 @@ def compat_lines() -> list[str]:
     reply = v1.completion(t)
     both("take-empty", v1.request(t), reply, reply)
     # A publication above one frame leaves as fragments. The version 1 server pumps the link with no heap, so on a link that
-    # reassembles it is refused as a closed link. The version 2 server pumps with the heap it is lent and serves it.
+    # reassembles it is refused as a closed link. The version 3 server pumps with the heap it is lent and serves it.
     both("publish-4080", v1.request(p, 0, 6), v1.completion(p, LINK_CLOSED, row=0), stored)
-    # The version 1 server delivered it to nobody. The version 2 server delivered it to both holders, and the peer joined the
+    # The version 1 server delivered it to nobody. The version 3 server delivered it to both holders, and the peer joined the
     # same payload. Each reader is independent of the server's own completion.
     body = pattern(6, 4080)
     out.append(f"{KIND} version-one publish-4080 v1 held 0 0")
-    out.append(f"{KIND} version-one publish-4080 v2 peer 4080 {digest(body)} sequence 6")
+    out.append(f"{KIND} version-one publish-4080 v3 peer 4080 {digest(body)} sequence 6")
     for holder in (0, 1):
         out.append(f"{KIND} version-one publish-4080 delivered {holder} sequence 6 length 4080 digest {digest(body)}")
     both("publish-10", v1.request(p, 0, 7), stored, stored)
@@ -471,19 +478,20 @@ def compat_lines() -> list[str]:
     both("unsupported-op", v1.request(9), reply, reply)
     # A holder of version 1 writes at most 4080 bytes to its page. A request that names more is outside its protocol.
     reply = v1.completion(p, MALFORMED, row=0)
-    out.append(f"{KIND} version-one publish-over-the-page v2 completion {reply.hex()}")
+    out.append(f"{KIND} version-one publish-over-the-page v3 completion {reply.hex()}")
     return out
 
 
 def _stall_rounds_ok(length: int, slow: int, rounds: str) -> bool:
-    """A dead stream is closed by the link's own retry limit, in fewer rounds than the fragments need and always inside the bound.
-    A stream that takes one send in `slow` delivers in the rounds the fragments need, at most the bound."""
+    """A dead stream is closed by the link's own retry limit, in at least one round and fewer than the fragments need. That limit is
+    the link's and not this item's, so the judge holds a range. A stream that takes one send in `slow` delivers in exactly the
+    rounds the fragments need, which is what the exam measured, and the bound is the most the server allows."""
     if not rounds.isdecimal():
         return False
     value = int(rounds)
     if slow == 0:
         return 1 <= value < math.ceil(length / FRAGMENT)
-    return math.ceil(length / FRAGMENT) <= value <= pump_bound(length)
+    return value == math.ceil(length / FRAGMENT)
 
 
 def _rounds_ok(length: int, rounds: str) -> bool:
@@ -526,12 +534,12 @@ def _with_rounds(wanted: list[str], seen: list[str]) -> list[str]:
     return out
 
 
-# The only lines that may appear twice: the two holders attach once in each of the two services the exam builds.
+# The only lines that may appear more than once: the two holders attach once in each service the exam builds after the first.
 REPEATED = {f"{KIND} attach 0", f"{KIND} attach 1"}
 
 
 def check_distinct(lines: list[str]) -> None:
-    """No line of the exam is the same bytes as another, apart from the attaches of the second service. A judge that reads in
+    """No line of the exam is the same bytes as another, apart from the attaches of the later services. A judge that reads in
     order would still catch a moved line, but two equal lines would let one be checked by position alone."""
     seen: dict[str, int] = {}
     for index, line in enumerate(lines):
@@ -654,6 +662,11 @@ def rule_controls() -> int:
         ("a publication of 131072 bytes that took the rounds of the version 2 bound", edit(f"{KIND} publish {SAMPLE} requests", f"rounds {rounds(SAMPLE)}", "rounds 8"), "pump rounds"),
         ("a publication of 131072 bytes that took more rounds than its bound", edit(f"{KIND} publish {SAMPLE} requests", f"rounds {rounds(SAMPLE)}", f"rounds {pump_bound(SAMPLE) + 1}"), "pump rounds"),
         ("a dead stream that took as many rounds as the fragments need", edit(f"{KIND} stalled 65536 takes-every 0", "rounds 2", f"rounds {math.ceil(65536 / FRAGMENT)}"), "rounds"),
+        ("a slow stream of 8177 bytes that took one round more than its fragments", edit(f"{KIND} stalled 8177 takes-every 2", f"rounds {math.ceil(8177 / FRAGMENT)}", f"rounds {math.ceil(8177 / FRAGMENT) + 1}"), "rounds"),
+        ("a slow stream of 65536 bytes that took one round more than its fragments", edit(f"{KIND} stalled 65536 takes-every 2", f"rounds {math.ceil(65536 / FRAGMENT)}", f"rounds {math.ceil(65536 / FRAGMENT) + 1}"), "rounds"),
+        ("a slow stream of 65536 bytes that took one round fewer than its fragments", edit(f"{KIND} stalled 65536 takes-every 2", f"rounds {math.ceil(65536 / FRAGMENT)}", f"rounds {math.ceil(65536 / FRAGMENT) - 1}"), "rounds"),
+        ("a dead stream of 8177 bytes that took as many rounds as the fragments need", edit(f"{KIND} stalled 8177 takes-every 0", "rounds 2", f"rounds {math.ceil(8177 / FRAGMENT)}"), "rounds"),
+        ("a dead stream that took no round", edit(f"{KIND} stalled 8177 takes-every 0", "rounds 2", "rounds 0"), "rounds"),
         ("a slow stream that took more rounds than its bound", edit(f"{KIND} stalled 65536 takes-every 2", f"rounds {math.ceil(65536 / FRAGMENT)}", f"rounds {pump_bound(65536) + 1}"), "rounds"),
         ("a slow stream whose publication the line says was closed", edit(f"{KIND} stalled 65536 takes-every 2", "status 0", "status -5"), "the exam requires"),
         ("a dead stream whose publication the line says reached a ring", edit(f"{KIND} stalled 8177 takes-every 0", "held 0", "held 1"), "the exam requires"),
@@ -787,7 +800,7 @@ EXPORT_MOD = "pub mod zenoh_service_server_v3;"
 
 
 def check_export_text(text: str) -> None:
-    """The product crate exports the version 2 server once, as a line of its own with no attribute above it. A block comment
+    """The product crate exports the version 3 server once, as a line of its own with no attribute above it. A block comment
     could hide it and an inline module could wrap it, so neither may appear."""
     lines = text.splitlines()
     _need(not any("/*" in line.split("//", 1)[0] for line in lines), "serverv3: lib.rs holds a block comment, which could hide the export")

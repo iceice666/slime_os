@@ -5751,7 +5751,7 @@ def server_v2_main(controls_only: bool) -> int:
 
 
 SERVER_V3_PINNED_CASES = 391
-SERVER_V3_PINNED_CONTROLS = 862
+SERVER_V3_PINNED_CONTROLS = 867
 
 
 def run_server_v3() -> list[str]:

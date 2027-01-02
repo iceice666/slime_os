@@ -53,7 +53,7 @@ item :: s.Item = (h.task "01a2d563-69ab-7334-a11a-d84a3701a975" "zenoh-server-ch
         "A holder publishes a sample of 4, 4080, 4081, 8176, 8177, 12272, 65536 and 131072 bytes in 1, 1, 2, 2, 3, 3, 17 and 33 requests. Every chunk but the last is answered with the more flag and reaches nobody. The last chunk reaches two holders and the peer, and the exam reads each holder's take and the peer's own link, which reports the length, digest and sequence of the payload it joined, so a delivery is not judged by the server's own completion."
         { "zenoh_service_server_v3_check"; };
       h.req "the-pump-rounds-follow-the-length"
-        "A sample over one frame leaves as fragments in `ceil(length / 2038)` pump rounds on the exam's link, which has a batch of 2048 bytes, and never in more than that count and 4. A publication of 131072 bytes is accepted, and a publication that takes the 8 rounds of version 2 or more than its bound is refused by the judge. A stream that takes no byte is closed by the link's retry limit after 2 rounds, inside the bound of every length, and reaches no ring. A stream that takes one send in two delivers a sample of 8177 bytes in 5 rounds and one of 65536 bytes in 33, inside bounds of 9 and 37."
+        "A sample over one frame leaves as fragments in `ceil(length / 2038)` pump rounds on the exam's link, which has a batch of 2048 bytes, and never in more than that count and 4. A publication of 131072 bytes is accepted, and a publication that takes the 8 rounds of version 2 or more than its bound is refused by the judge. A stream that takes no byte is closed by the retry limit of the link, in at least one round and fewer than the fragments need, and reaches no ring. The exam observed 2 rounds, and the limit is the link's and not this item's. A stream that takes one send in two delivers a sample of 8177 bytes in exactly 5 rounds and one of 65536 bytes in exactly 33, inside bounds of 9 and 37."
         { "zenoh_service_server_v3_check"; };
       h.req "the-stage-holds-the-whole-sample"
         "`stage_bytes` of a declared sample size of 1, 4080, 8176 and 131072 bytes is that size. A control refuses a line that says the stage holds less than the sample."
@@ -71,13 +71,13 @@ item :: s.Item = (h.task "01a2d563-69ab-7334-a11a-d84a3701a975" "zenoh-server-ch
         "`components/lib/src/lib.rs` holds the export of the version 3 server once, as a line of its own with no attribute above it. Twelve corrupted files are each refused."
         { "zenoh_service_server_v3_check"; };
       h.req "controls-are-refused"
-        "The judge refuses 862 corruptions before it runs any Rust. They are 790 transcript edits, 23 edits of one line, 28 completions the adapter must refuse, 6 corrupted layouts, 12 corrupted exports and 3 edited sizes of the schema. No two controls are the same corruption, and no line of the exam repeats another apart from the two holders' attaches in the second service."
+        "The judge refuses 867 corruptions before it runs any Rust. They are 790 transcript edits, 28 edits of one line, 28 completions the adapter must refuse, 6 corrupted layouts, 12 corrupted exports and 3 edited sizes of the schema. No two controls are the same corruption, and no line of the exam repeats another apart from the two holders' attaches in the later services."
         { "zenoh_service_server_v3_check"; };
     };
     acceptance = {
       h.observedWhere "zenoh_service_server_v3_check" {
         h.count "casesObserved" 391;
-        h.count "negativeControlsRefused" 862;
+        h.count "negativeControlsRefused" 867;
       };
     };
   };
