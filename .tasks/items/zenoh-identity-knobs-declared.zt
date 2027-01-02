@@ -5,6 +5,7 @@ item :: s.Item = (h.task "01a2d55a-7e30-70a8-ba4a-a40ef87dbbe0" "zenoh-identity-
   "The aggregate check classifies the Zenoh identity knobs as closure-declared"
   "`check-system-image-aggregate.py` classifies `SLIME_ZENOH_ZID`, `SLIME_ZENOH_LEASE`, `SLIME_ZENOH_PEER` and `SLIME_ZENOH_PORT` in the set `PENDING_FIRST_READ`, so that the builder could read them before any build script quoted them. The builder of `zenoh-service-identity` now quotes them, so the names move into `CLOSURE_DECLARED` and the set is deleted. `zenoh-service-identity` stated that the set exists and holds the four names, and it did not restate that the check refuses a closure-declared name the closure builder never quotes. This item supersedes that requirement and states the refusal again. It also fixes the layout bounds of `zenoh_limits_exam.py` for the two instance records at the counts they hold with the `zenohIdentity` field, which the planning pull request of `zenoh-service-identity` left as a set of two counts while the schema change was in flight.")
   with {
+    intent = #active;
     depends = { "01a2d2b2-b590-779f-903d-7f688ee667c8"; };
     supersedes = {
       "01a2d2b2-b590-779f-903d-7f688ee667c8/the-pending-set-holds-the-identity-knobs";
