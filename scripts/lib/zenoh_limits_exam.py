@@ -481,7 +481,7 @@ FACTS: tuple[facts.Fact, ...] = (
     ("closure-schema-limits", CLOSURE_SCHEMA, r'"zenoh-limits-contract",\n\s*"zenoh-limits-encoder",\n\s*"generation-resources",', '        "zenoh-limits-contract",\n        "zenoh-limits-encoder",\n        "generation-resources",'),
     ("spec-refuses-stray-limits", SYSTEM_SPEC, r"only the zenoh-service instance reads the limits record", '        _fail("zenohLimits: only the zenoh-service instance reads the limits record")'),
     ("spec-requires-limits", SYSTEM_SPEC, r"an instance named zenoh-service reads the limits record", '        _fail("zenohLimits: an instance named zenoh-service reads the limits record, so the composition must declare it")'),
-    ("spec-carries-limits", SYSTEM_SPEC, r'"workerPriority", "zenohLimits"(?:, "zenohLink")?\):', '        for field in ("priority", "extraThreads", "workerPriority", "zenohLimits"):'),
+    ("spec-carries-limits", SYSTEM_SPEC, r'"workerPriority", "zenohLimits"(?:, "zenohLink")?(?:, "zenohIdentity")?\):', '        for field in ("priority", "extraThreads", "workerPriority", "zenohLimits"):'),
     ("root-dispatch", ROOT_DISPATCH, r"\bZENOH_LIMITS_CURSOR\b", "                    if cursor == ipc::ZENOH_LIMITS_CURSOR {"),
     ("proto-export", PROTO_LIB, r"^pub mod zenoh_service_limits_wire;$", "pub mod zenoh_service_limits_wire;"),
     ("proto-decoder", PROTO_LIMITS, r"\bWireLimitsRecord::decode\(", "        let record = WireLimitsRecord::decode(bytes).ok_or(DecodeError::Short)?;"),
@@ -500,9 +500,9 @@ FACTS: tuple[facts.Fact, ...] = (
 # must equal the bound, so a bound raised to make room fails on the real schema.
 OPTIONAL_BOUNDS = (
     ("manifest-optional-fields", MANIFEST, "GenerationManifest", 19),
-    ("manifest-instance-optional-fields", MANIFEST, "Instance", 6),
+    ("manifest-instance-optional-fields", MANIFEST, "Instance", (6, 7)),
     ("spec-optional-fields", SPEC, "SystemSpec", 13),
-    ("spec-instance-optional-fields", SPEC, "SystemInstance", 15),
+    ("spec-instance-optional-fields", SPEC, "SystemInstance", (15, 16)),
 )
 
 

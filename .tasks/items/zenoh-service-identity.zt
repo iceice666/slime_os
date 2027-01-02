@@ -1,0 +1,95 @@
+s ::= import "./schema.zt";
+h ::= import "./helpers.zt";
+
+item :: s.Item = (h.task "01a2d2b2-b590-779f-903d-7f688ee667c8" "zenoh-service-identity" "zenoh-service-core"
+  "The identity of the Zenoh service comes from the manifest"
+  "The zenoh id (eight bytes of `0xb2`), the lease (`node::LEASE_MS`, 2000 ms) and the peer the service dials (`node::ENDPOINT` and `node::PORT`, 127.0.0.1 port 7447) are constants of the service's `main.rs`. This item adds an optional `zenohIdentity` record, `zid` and `leaseMs`, to the service instance of the generation manifest and of the system spec, makes the image builder export its two fields, and reads the peer from the `networkDestinations` row of the `zenoh-service` holder that every composition already declares, so the address and the port are declared once. `main.rs` reads four knobs, and the parsers of the zenoh id and the address are `const fn` of the library, where a host test judges them. A service that declares none is built with the values it had. The cookie of the session `Config` is a listener's and the service is a connector, so it stays a constant.")
+  with {
+    depends = {
+      "01a2d0a0-7d2f-71e7-95ce-85b40718c95c";
+      "01a2d0f9-9107-73cc-9ee6-b91a194e12e3";
+    };
+    supersedes = {
+      "01a2d0f9-9107-73cc-9ee6-b91a194e12e3/the-seven-names-are-closure-declared";
+      "01a2d0f9-9107-73cc-9ee6-b91a194e12e3/the-check-refuses-an-unread-or-unquoted-name";
+      "01a2d0f9-9107-73cc-9ee6-b91a194e12e3/the-instance-bounds-hold-one-count";
+    };
+    owns = {
+      "scripts/build/build-system-image.py";
+      "components/build-support/src/lib.rs";
+      "components/services/zenoh-service/src/main.rs";
+      "components/lib/src/lib.rs";
+      "components/lib/src/zenoh_identity.rs";
+      "components/lib/src/zenoh_identity_tests.rs";
+      "contracts/generation-manifest/v1/schema.zt";
+      "contracts/system-spec/v1/schema.zt";
+    };
+    nonGoals = {
+      h.nonGoal "The cookie of the session `Config`. A session reads it only when it is a listener, and the service is a connector, so no build changes what it announces." h.agentDefault;
+      h.nonGoal "A new field for the peer. The manifest declares the address and the port in the `networkDestinations` row of the `zenoh-service` holder, and the builder reads that row. A second copy in `zenohIdentity` could disagree with the row the network service enforces." h.agentDefault;
+      h.nonGoal "A check that a zenoh id is unique on a network, or that a lease suits a peer. The builder judges the shape of each value, and a peer judges the rest." h.agentDefault;
+      h.nonGoal "A booted composition that declares an identity. No system spec declares `zenohIdentity` in this item, so every composition boots with the identity it had, and a service that dials another address is not observed." h.agentDefault;
+      h.nonGoal "A host name for the peer. The address is dotted-decimal IPv4, as the network service's `connect_ipv4` takes it." h.agentDefault;
+      h.nonGoal "Moving the four new knobs into `CLOSURE_DECLARED` of the aggregate check. This item holds them in the set `PENDING_FIRST_READ`, and a later planning pull request moves them and deletes the set." h.agentDefault;
+    };
+    requirements = {
+      h.req "the-schemas-declare-the-identity-record"
+        "`contracts/generation-manifest/v1/schema.zt` declares `ZenohIdentityEntry` with `zid` as text and `leaseMs` as an integer, and the `Instance` record holds it as the optional field `zenohIdentity`. `contracts/system-spec/v1/schema.zt` declares `SystemZenohIdentity` with the same two fields and holds it as the optional field `zenohIdentity` of `SystemInstance`. `system_spec.py` copies the field from the spec to the manifest and refuses it on an instance other than `zenoh-service`, with a line the exam reads. The layout bounds of `zenoh_limits_exam.py` for the two instance records hold the count with the field."
+        { "zenoh_service_identity_check"; "zenoh_service_limits_check"; };
+      h.req "the-builder-exports-the-identity"
+        "`zenoh_environment` of `build-system-image.py` returns `SLIME_ZENOH_ZID` and `SLIME_ZENOH_LEASE` from the `zenohIdentity` of the `zenoh-service` instance, and `SLIME_ZENOH_PEER` and `SLIME_ZENOH_PORT` from the address and the port of the one tcp ipv4 `networkDestinations` row of the `zenoh-service` holder. A row of another holder beside it changes nothing, and a row of another holder, a udp row and a row that is not ipv4 export no peer. `build-support` lists the four names as compile-time knobs. It returns none of the first two for a service that declares no identity, and none of the last two for a service with no such row. A lease or a port that is 0, text, a boolean or missing fails the build with the text `positive integer`. A zenoh id that is not lowercase hexadecimal of 1 to 16 bytes fails it with `lowercase hexadecimal`, and an address that is not dotted-decimal fails it with `dotted-decimal`. Two rows for the holder fail it with the name of the peer knob."
+        { "zenoh_service_identity_check"; };
+      h.req "main-reads-the-identity"
+        "`main.rs` declares `ZID` with `zid` of the library and the default `DEFAULT_ZID` when the knob is absent, `LEASE_MS` as `count(option_env!(\"SLIME_ZENOH_LEASE\"), node::LEASE_MS as usize)`, `PEER` with `ipv4` of the library and the default `node::ENDPOINT`, and `PEER_PORT` as `count(option_env!(\"SLIME_ZENOH_PORT\"), node::PORT as usize)`. `PORT` is `PEER_PORT` as a `u16` after an assertion that it is at most 65535, and the local `zid` of `main` is `ZID`. Its session `Config` holds `zid.as_slice()` and `LEASE_MS`, and its connection dials `PEER` and `PORT`. The literal `&[0xb2; 8]`, `node::LEASE_MS` in the `Config` and the dial of `node::ENDPOINT` and `node::PORT` are gone."
+        { "zenoh_service_identity_check"; };
+      h.req "the-parsers-follow-their-text"
+        "`zenoh_identity.rs` of the library states `zid` and `ipv4` as `const fn`, and `DEFAULT_ZID` as eight bytes of `0xb2`. A Rust test of the library, `the_identity_parsers_read_their_text`, prints the default id and what each parser makes of four texts. The exam writes the expectation again, so a parser that drops a byte or reverses the parts of an address fails. The test prints through the marker `identity`."
+        { "zenoh_service_identity_check"; };
+      h.req "the-pending-set-holds-the-identity-knobs"
+        "`SLIME_ZENOH_HOLDERS`, `SLIME_ZENOH_ROWS`, `SLIME_ZENOH_PAYLOAD`, `SLIME_ZENOH_BATCH`, `SLIME_ZENOH_KEYS`, `SLIME_ZENOH_SUBSCRIBERS` and `SLIME_ZENOH_TIMEOUT` stay in `CLOSURE_DECLARED` of `check-system-image-aggregate.py`, and no other class holds them. `PENDING_FIRST_READ` holds `SLIME_ZENOH_ZID`, `SLIME_ZENOH_LEASE`, `SLIME_ZENOH_PEER` and `SLIME_ZENOH_PORT`. A name in it is classified, is not reported as read by no build script, and may not be in another class. The gate passes before and after the builder quotes the four names. The check still refuses a closure-declared name that the closure builder never quotes, and a classified name that no build script reads, except the four names of the set. This restates what `zenoh-link-knobs-declared` kept true for the seven names and for the refusal, and retires what it stated about the set: the set exists, and it holds the four new names until the pull request that moves them into `CLOSURE_DECLARED`."
+        { "system_image_closure_aggregate_check"; };
+      h.req "the-instance-bounds-accept-two-counts"
+        "`zenoh_limits_exam.py` bounds the optional fields of `Instance` of the generation manifest at 6 or 7 and of `SystemInstance` of the system spec at 15 or 16, and refuses a record that declares another number. The count of the cases, the refusals and the controls of the `limits` slice does not change. This restates `zenoh-link-knobs-declared/the-instance-bounds-hold-one-count` with the count the identity field adds, and a later planning pull request fixes each bound at one count again."
+        { "zenoh_service_limits_check"; };
+    };
+    acceptance = {
+      h.observedWhere "zenoh_service_identity_check" {
+        h.count "casesObserved" 59;
+        h.count "negativeControlsRefused" 38;
+      };
+      h.observed "system_image_closure_aggregate_check";
+      h.observedWhere "zenoh_service_limits_check" {
+        h.count "casesObserved" 36;
+        h.count "negativeControlsRefused" 113;
+      };
+    };
+    decisions = {
+      h.decided "the-peer-is-read-from-the-destination-row"
+        "The peer the service dials comes from the `networkDestinations` row of the `zenoh-service` holder, and `zenohIdentity` does not carry an address."
+        "the row is the authority the network service enforces: it admits a connect to the address and the port it names. A second copy in the identity record could name another peer than the row admits, and the service would fail at start with a refused connect. One declaration cannot disagree with itself"
+        h.agentDefault
+        { "the-builder-exports-the-identity"; };
+      h.decided "the-cookie-stays-a-constant"
+        "The cookie of the session `Config` is not a build input."
+        "a session reads its cookie only when it is a listener (`session.rs`, `Config`), and the service is a connector. A knob for a value no code path reads would be a configuration that changes nothing"
+        h.agentDefault
+        { "main-reads-the-identity"; };
+      h.decided "the-identity-record-sits-beside-the-link-record"
+        "The identity rides in an optional record `zenohIdentity` on the service instance, beside `zenohLimits` and `zenohLink`, and not as fields of either."
+        "the limits record has a fixed layout and a version that the root and the service decode, and the link figures are a record of their own for the same reason. The identity is read by the builder at build time and reaches no holder"
+        (h.fromHuman "Configurable from the generation" "the human's standing instruction for this task: the Zenoh service is configurable from the generation, with no arbitrary ceiling, and everything is configurable")
+        { "the-schemas-declare-the-identity-record"; };
+      h.decided "a-new-item-that-supersedes-the-three-requirements"
+        "This item supersedes the three requirements of `zenoh-link-knobs-declared` that this change makes false, and restates what stays true in the requirements `the-pending-set-holds-the-identity-knobs` and `the-instance-bounds-accept-two-counts`."
+        "that item says the set `PENDING_FIRST_READ` does not exist, that the check refuses every classified name no build script reads, and that each instance bound is one count. The pending set, the four exempt names and the two-count bounds of this change contradict each of them, and the check and the limits slice stay bound to those statements. A requirement is superseded and not left to turn false, as `zenoh-service-link-figures` did for the payload item"
+        h.agentDefault
+        { "the-pending-set-holds-the-identity-knobs"; "the-instance-bounds-accept-two-counts"; };
+      h.decided "the-instance-bound-accepts-two-counts-in-between"
+        "The layout bounds of `zenoh_limits_exam.py` for `Instance` and `SystemInstance` accept the count before and after the field, and a later planning pull request fixes each at the count with it."
+        "the exam change lands in a planning pull request and the schema change in an implementation pull request, so the bound accepts both counts in between. The schema check of the manifest peaked at 8995688 KB on main and at 8995356 KB with the link field, so one more optional field on `Instance` costs no measurable memory. The same measure is not made for this field"
+        h.agentDefault
+        { "the-schemas-declare-the-identity-record"; };
+    };
+  };
+
+item
