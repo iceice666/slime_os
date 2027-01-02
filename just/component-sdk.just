@@ -16,6 +16,12 @@ component_sdk_out_of_tree_check: external_component_admission_check
 component_sdk_export_check: external_component_admission_check
     python3 scripts/check/check-component-sdk-export.py
 
+# It boots and exports nothing. It asks the compiler which bindings a component build reads.
+# Refuse an SDK contract set that holds a contract only tests use, or omits one a component can use
+[group('component sdk')]
+component_sdk_contract_set_check:
+    python3 scripts/check/check-component-sdk-contract-set.py
+
 # Read-only and credential-free: it gates a publication before the release job.
 # Report the SDK version a publication from this commit must claim
 [group('component sdk')]
