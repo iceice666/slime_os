@@ -1,0 +1,61 @@
+s ::= import "./schema.zt";
+h ::= import "./helpers.zt";
+
+item :: s.Item = (h.task "01a2d494-77b4-76f7-a5ba-80d49eed0bce" "sdk-test-contracts" "contracts"
+  "The component SDK names no contract that only tests use"
+  "The SDK export lists the contract of each binding in the crates it copies whose header names a gen_rust.zt. Six of those bindings are test fixtures, and no component can use them. At 08c82cefd the list holds 70 contracts and the release record admits 64, so each export is refused.")
+  with {
+    owns = {
+      "contracts/component-sdk-release/v1/schema.zt";
+    };
+    nonGoals = {
+      h.nonGoal "A move of an exam contract to another directory. A move changes the graders of about 142 bound targets and the paths that landed promises name." (h.acceptedDefault "The author's question of 2027-01-02 on the eleven exam contracts, which recommended that the SDK export exclude six and that none move");
+      h.nonGoal "A change of maxContracts, or a promise that the list fits it. The list holds 64 contracts after this item, which is the whole bound, so the next public contract needs a decision about the bound. Two of the 64, io-resource/v2 and network-application/v4, have a binding that no module names." h.agentDefault;
+      h.nonGoal "A contract whose binding names a script, gen.zt or gen_bindings.zt in its header. The export lists none of them but interface-schema. Nine public contracts are missing for this reason at 08c82cefd, and adding them exceeds the bound." h.agentDefault;
+      h.nonGoal "An observation of a binding that neither build reads. Examples are a file that no module names, a file below tests/ or examples/, a module behind the heap or private-heap feature of slime-rt, and a test module of slime-rt. The export keeps such a contract unless each path to its binding passes a test module, and the check accepts both answers." h.agentDefault;
+      h.nonGoal "A binding in a module that only some platforms compile. The product build is for aarch64-sel4-qemu-virt and the test build is for the host, so the check can refuse a module for x86_64 or for one host system. No such module exists in these crates at 08c82cefd." h.agentDefault;
+      h.nonGoal "A test binding that a component compiles only under another set of features. The product build enables gpt and release-crypto and no allocator of slime-rt, so the check can refuse a module for a build without the first two, or for a build with an allocator. No such module exists in these crates at 08c82cefd." h.agentDefault;
+      h.nonGoal "The removal of a fixture from the files that the SDK copies. The export copies each crate whole." h.agentDefault;
+      h.nonGoal "A complete export. The installed seL4 prefix does not match the exported profile, and the export refuses it for that reason too." h.agentDefault;
+      h.nonGoal "A judgement of the comment on maxContracts. The implementation pull request states there which contracts are public, and a review reads it." h.agentDefault;
+    };
+    requirements = {
+      h.req "no-test-contract-is-public"
+        "The public contract set holds no contract whose every binding is a file that only a test build reads. A binding is a Rust file in an exported crate whose header names the gen_rust.zt of the contract. The test build is the host test build, without default features, of the libraries of boot-contracts, slime-proto, slime-components and slime-build-support. The product build is the build of the libraries of the first three and slime-rt for aarch64-sel4-qemu-virt with their default features and the gpt and release-crypto features of boot-contracts, and the host build of the library of slime-build-support. rustc records the files that each build reads."
+        { "component_sdk_contract_set_check"; };
+      h.req "each-usable-contract-is-public"
+        "The set holds each contract with a binding that the product build reads, interface-schema/v1 and component-sdk-release/v1. It holds no contract that no binding names, except those two."
+        { "component_sdk_contract_set_check"; };
+      h.req "a-doubtful-binding-stays-public"
+        "In ten small layouts made for the check, a contract leaves the set only when each of its bindings is in a module declared #[cfg(test)] or below one. It stays when a product module also compiles the file by path or by include, when another crate compiles it, when a second binding is in a product module, when the condition also names a feature, and when no module names the file."
+        { "component_sdk_contract_set_check"; };
+      h.req "controls-are-refused"
+        "The judge of the check refuses five sets that made-up build records contradict. One holds a contract that only tests use. One omits a contract with one product binding, and one omits a contract with a product binding and a test binding. One omits interface-schema/v1. One holds a contract that no binding names. Each refusal names the contract."
+        { "component_sdk_contract_set_check"; };
+    };
+    acceptance = {
+      h.observedWhere "component_sdk_contract_set_check" {
+        h.atLeast "syntheticLayouts" 10;
+        h.atLeast "negativeControlsRefused" 5;
+      };
+    };
+    decisions = {
+      h.decided "derived-and-not-listed"
+        "The export derives the excluded contracts from the module declarations. No file lists them."
+        "a list is a second authority. It keeps a contract out after a component starts to use it"
+        h.agentDefault
+        { "no-test-contract-is-public"; "each-usable-contract-is-public"; };
+      h.decided "the-compiler-is-the-judge"
+        "The check compares the set with the files that rustc reads for a component build and for a test build. The component build uses the committed seL4 prefix."
+        "a check that reads the module declarations again repeats the mistakes of the export, and a host build alone does not show what a component with the component-runtime feature compiles"
+        h.agentDefault
+        { "no-test-contract-is-public"; "each-usable-contract-is-public"; };
+      h.decided "the-whole-rule-is-a-grader"
+        "The rule lands in the planning pull request. The implementation pull request states it in the schema of the release record and sets the item active."
+        "54 bound targets already grade with scripts/lib/component_sdk.py, and an implementation pull request may not change a grader"
+        h.agentDefault
+        { "no-test-contract-is-public"; };
+    };
+  };
+
+item
