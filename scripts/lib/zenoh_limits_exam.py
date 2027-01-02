@@ -500,9 +500,9 @@ FACTS: tuple[facts.Fact, ...] = (
 # must equal the bound, so a bound raised to make room fails on the real schema.
 OPTIONAL_BOUNDS = (
     ("manifest-optional-fields", MANIFEST, "GenerationManifest", 19),
-    ("manifest-instance-optional-fields", MANIFEST, "Instance", (6, 7)),
+    ("manifest-instance-optional-fields", MANIFEST, "Instance", 7),
     ("spec-optional-fields", SPEC, "SystemSpec", 13),
-    ("spec-instance-optional-fields", SPEC, "SystemInstance", (15, 16)),
+    ("spec-instance-optional-fields", SPEC, "SystemInstance", 16),
 )
 
 
