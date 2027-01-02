@@ -1,0 +1,50 @@
+s ::= import "./schema.zt";
+h ::= import "./helpers.zt";
+
+item :: s.Item = (h.task "01a2d55a-7e30-70a8-ba4a-a40ef87dbbe0" "zenoh-identity-knobs-declared" "zenoh-service-core"
+  "The aggregate check classifies the Zenoh identity knobs as closure-declared"
+  "`check-system-image-aggregate.py` classifies `SLIME_ZENOH_ZID`, `SLIME_ZENOH_LEASE`, `SLIME_ZENOH_PEER` and `SLIME_ZENOH_PORT` in the set `PENDING_FIRST_READ`, so that the builder could read them before any build script quoted them. The builder of `zenoh-service-identity` now quotes them, so the names move into `CLOSURE_DECLARED` and the set is deleted. `zenoh-service-identity` stated that the set exists and holds the four names, and it did not restate that the check refuses a closure-declared name the closure builder never quotes. This item supersedes that requirement and states the refusal again. It also fixes the layout bounds of `zenoh_limits_exam.py` for the two instance records at the counts they hold with the `zenohIdentity` field, which the planning pull request of `zenoh-service-identity` left as a set of two counts while the schema change was in flight.")
+  with {
+    depends = { "01a2d2b2-b590-779f-903d-7f688ee667c8"; };
+    supersedes = {
+      "01a2d2b2-b590-779f-903d-7f688ee667c8/the-pending-set-holds-the-identity-knobs";
+      "01a2d2b2-b590-779f-903d-7f688ee667c8/the-instance-bounds-accept-two-counts";
+    };
+    owns = {
+      "scripts/check/check-system-image-aggregate.py";
+      "scripts/lib/zenoh_limits_exam.py";
+    };
+    nonGoals = {
+      h.nonGoal "A change to the builder, the knob list of `components/build-support`, `main.rs` or either schema. `zenoh-service-identity` owns them." h.agentDefault;
+      h.nonGoal "The other classes and the other controls of the aggregate check. They keep their names and their members." h.agentDefault;
+      h.nonGoal "The optional-field bounds of `GenerationManifest` and `SystemSpec`, and the count of the cases and controls of the `limits` slice. Only the two instance bounds change, from a set of two counts to one count." h.agentDefault;
+      h.nonGoal "The code of `zenoh_limits_exam.py` that accepts a set of counts for a bound. It stays, so a record that gains a field in a later change can use it." h.agentDefault;
+    };
+    requirements = {
+      h.req "the-eleven-names-are-closure-declared"
+        "`SLIME_ZENOH_HOLDERS`, `SLIME_ZENOH_ROWS`, `SLIME_ZENOH_PAYLOAD`, `SLIME_ZENOH_BATCH`, `SLIME_ZENOH_KEYS`, `SLIME_ZENOH_SUBSCRIBERS`, `SLIME_ZENOH_TIMEOUT`, `SLIME_ZENOH_ZID`, `SLIME_ZENOH_LEASE`, `SLIME_ZENOH_PEER` and `SLIME_ZENOH_PORT` are in `CLOSURE_DECLARED` of `check-system-image-aggregate.py`, and no other class holds them. The set `PENDING_FIRST_READ` does not exist. This restates what `zenoh-link-knobs-declared` kept true for the first seven names and adds the four identity names."
+        { "system_image_closure_aggregate_check"; };
+      h.req "the-check-refuses-an-unread-or-unquoted-name"
+        "The check refuses a closure-declared name that the closure builder never quotes, and it refuses a classified name that no build script reads. With the builder of `zenoh-service-identity` on main it passes, and without it the check names the identity knobs as read by no build script."
+        { "system_image_closure_aggregate_check"; };
+      h.req "the-instance-bounds-hold-one-count"
+        "`zenoh_limits_exam.py` bounds the optional fields of `Instance` of the generation manifest at 7 and of `SystemInstance` of the system spec at 16, each as one count, and refuses a record that declares another number. The count of the cases, the refusals and the controls of the `limits` slice does not change."
+        { "zenoh_service_limits_check"; };
+    };
+    acceptance = {
+      h.observed "system_image_closure_aggregate_check";
+      h.observedWhere "zenoh_service_limits_check" {
+        h.count "casesObserved" 36;
+        h.count "negativeControlsRefused" 113;
+      };
+    };
+    decisions = {
+      h.decided "a-new-item-that-supersedes-the-pending-requirements"
+        "A new item owns the change and supersedes the two requirements of `zenoh-service-identity` that say the set holds the four identity knobs and that the bounds accept two counts."
+        "the aggregate check and the limits exam grade promises, and a grader of a promise changes only from a new item (V4). The requirements `the-pending-set-holds-the-identity-knobs` and `the-instance-bounds-accept-two-counts` state the set and the two-count bounds this change removes, so they are superseded and not left to turn false. The route is the one the human chose for the count knobs, the payload knob and the link knobs"
+        h.agentDefault
+        { "the-eleven-names-are-closure-declared"; "the-instance-bounds-hold-one-count"; };
+    };
+  };
+
+item
