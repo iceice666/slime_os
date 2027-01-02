@@ -77,12 +77,36 @@ def _need(condition: bool, message: str) -> None:
         raise ServerV3ExamError(message)
 
 
-def check_sizes() -> None:
-    """The sizes this exam holds equal the schema's, so a schema that moves one leaves the exam refused."""
-    found = schema._guard(schema.v1.constants, schema.SCHEMA.read_text(encoding="utf-8"))
+def check_sizes(text: str | None = None) -> None:
+    """The sizes this exam holds equal the schema's, so a schema that moves one leaves the exam refused. The schema states no
+    largest sample, and the exam refuses a schema that states one."""
+    found = schema._guard(schema.v1.constants, schema.SCHEMA.read_text(encoding="utf-8") if text is None else text)
     held = {"firstChunkBytes": FIRST, "laterChunkBytes": LATER, "sampleHeaderBytes": HEADER}
     for name, value in held.items():
         _need(found.get(name) == value, f"serverv3: {name} is {found.get(name)} in the schema and {value} in the exam")
+    for name in schema.FORBIDDEN_CONSTANTS:
+        _need(name not in found, f"serverv3: the schema states {name}")
+
+
+def size_controls() -> int:
+    """A schema that moves a chunk size or the header size, or that states a cap, leaves the exam refused."""
+    text = schema.SCHEMA.read_text(encoding="utf-8")
+    check_sizes(text)
+    edits = [
+        ("a first chunk of 4096 bytes", text.replace("firstChunkBytes :: Int = 4080;", "firstChunkBytes :: Int = 4096;")),
+        ("a sample header of 17 bytes", text.replace("sampleHeaderBytes :: Int = 16;", "sampleHeaderBytes :: Int = 17;")),
+        ("a stated count of chunks", text.replace("laterChunkBytes :: Int = 4096;\n", "laterChunkBytes :: Int = 4096;\nmaxChunks :: Int = 2;\n")),
+    ]
+    refused = 0
+    for label, changed in edits:
+        _need(changed != text, f"control: {label} did not change the schema")
+        try:
+            check_sizes(changed)
+        except ServerV3ExamError:
+            refused += 1
+            continue
+        raise ServerV3ExamError(f"control: the serverv3 size check accepted {label}")
+    return refused
 
 
 def pattern(seed: int, length: int) -> bytes:
@@ -711,6 +735,8 @@ def acceptance_controls() -> int:
         ("a loss of no samples", comp(t, item=ITEM_LOSS), take0),
         ("an empty take that carries a length", comp(t, length=1), take0),
         ("a take that carries the peer flag", comp(t, flags=FLAG_PEER_SENT), take0),
+        ("a take sample that carries the peer flag", comp(t, item=ITEM_SAMPLE, length=4, flags=FLAG_PEER_SENT), take0),
+        ("a take of an item outside none, sample and loss", comp(t, item=3), take0),
     ]
     _distinct([(label, (data, sent)) for label, data, sent in cases], "completion")
     refused = 0
@@ -810,7 +836,7 @@ def export_controls() -> int:
 
 
 def all_controls() -> int:
-    return transcript_controls() + rule_controls() + acceptance_controls() + reference_controls() + export_controls()
+    return transcript_controls() + rule_controls() + acceptance_controls() + reference_controls() + export_controls() + size_controls()
 
 
 def exam_lines(stdout: str) -> list[str]:

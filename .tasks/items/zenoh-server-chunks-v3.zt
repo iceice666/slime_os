@@ -71,13 +71,13 @@ item :: s.Item = (h.task "01a2d563-69ab-7334-a11a-d84a3701a975" "zenoh-server-ch
         "`components/lib/src/lib.rs` holds the export of the version 3 server once, as a line of its own with no attribute above it. Twelve corrupted files are each refused."
         { "zenoh_service_server_v3_check"; };
       h.req "controls-are-refused"
-        "The judge refuses 857 corruptions before it runs any Rust. They are 790 transcript edits, 23 edits of one line, 26 completions the adapter must refuse, 6 corrupted layouts and 12 corrupted exports. No two controls are the same corruption, and no line of the exam repeats another apart from the two holders' attaches in the second service."
+        "The judge refuses 862 corruptions before it runs any Rust. They are 790 transcript edits, 23 edits of one line, 28 completions the adapter must refuse, 6 corrupted layouts, 12 corrupted exports and 3 edited sizes of the schema. No two controls are the same corruption, and no line of the exam repeats another apart from the two holders' attaches in the second service."
         { "zenoh_service_server_v3_check"; };
     };
     acceptance = {
       h.observedWhere "zenoh_service_server_v3_check" {
         h.count "casesObserved" 391;
-        h.count "negativeControlsRefused" 857;
+        h.count "negativeControlsRefused" 862;
       };
     };
   };
