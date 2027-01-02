@@ -327,6 +327,7 @@ For how the planes work and how to add one, read
 | --- | --- |
 | `just component_crate_split_check` | Keep allocator groups in separate Cargo invocations: feature unification would enable mutually exclusive global allocators. |
 | `just component_sdk_compatibility_check` | CP9: version policy and an evidence-backed compatibility matrix. |
+| `just component_sdk_contract_set_check` | The SDK contract set holds each contract that a component build compiles, and none that only tests compile. Boots nothing. |
 | `just component_sdk_export_check` | CP6: the SDK export is deterministic, self-describing, and boundary-clean. |
 | `just component_sdk_out_of_tree_check` | CP5: pinned SDK consumption from a distinct component repository. |
 | `just component_sdk_prefix_check` | Keep SDK artifacts platform-qualified; QEMU must reject the RPi ELF. |
