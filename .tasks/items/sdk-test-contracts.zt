@@ -5,6 +5,7 @@ item :: s.Item = (h.task "01a2d494-77b4-76f7-a5ba-80d49eed0bce" "sdk-test-contra
   "The component SDK names no contract that only tests use"
   "The SDK export lists the contract of each binding in the crates it copies whose header names a gen_rust.zt. Six of those bindings are test fixtures, and no component can use them. At 08c82cefd the list holds 70 contracts and the release record admits 64, so each export is refused.")
   with {
+    intent = #active;
     owns = {
       "contracts/component-sdk-release/v1/schema.zt";
     };

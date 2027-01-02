@@ -249,7 +249,8 @@ identityFileName :: Text = "component-sdk-release.identity";
 --
 -- `maxCrates` is the exported crate count with room for the runtime split a
 -- component consumes; `maxContracts` is bounded by the public contract set an
--- SDK ships, not by every contract in the repository.
+-- SDK ships, not by every contract in the repository. A contract is not public
+-- when only test builds compile its bindings, because no component can use it.
 maxSourceBytes :: Int = 262144;
 maxNormalizedBytes :: Int = 262144;
 maxNameBytes :: Int = 64;
