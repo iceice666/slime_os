@@ -115,6 +115,10 @@ Instance :: type {
   -- The link figures the Zenoh service builds its session from. Only the instance named `zenoh-service` carries them, and
   -- they are optional: a service built without them uses the figures it was built with.
   zenohLink? : ZenohLinkEntry;
+  -- The identity the Zenoh service announces: its zenoh id and its lease. Only the instance named `zenoh-service` carries it, and it
+  -- is optional: a service built without it announces the identity it was built with. The peer it dials is the
+  -- `networkDestinations` row of the instance, so it is declared once.
+  zenohIdentity? : ZenohIdentityEntry;
   bindings : List InstanceBinding;
   -- Scheduling priority for this instance's initial thread.
   --
@@ -340,6 +344,13 @@ ZenohLinkEntry :: type {
   maxKeys : Int;
   maxSubscribers : Int;
   reassemblyTimeoutMs : Int;
+};
+
+-- The identity of the Zenoh service: its zenoh id as lowercase hexadecimal of 1 to 16 bytes, and the silence in milliseconds after
+-- which it closes a session and that it announces to its peer.
+ZenohIdentityEntry :: type {
+  zid : Text;
+  leaseMs : Int;
 };
 
 -- Zenoh service grant row: one holder, one exact Zenoh key, and the rights to
@@ -817,6 +828,7 @@ FromData @EntropyAuthorityEntry :: derive
 FromData @ZenohGrantEntry :: derive
 FromData @ZenohLimitsEntry :: derive
 FromData @ZenohLinkEntry :: derive
+FromData @ZenohIdentityEntry :: derive
 FromData @BlockRingAuthorityEntry :: derive
 FromData @FabricProfileInterposition :: derive
 FromData @FabricProfile :: derive
@@ -857,6 +869,7 @@ decodeManifest :: Data -> Validation DecodeIssue GenerationManifest
   ZenohGrantEntry =;
   ZenohLimitsEntry =;
   ZenohLinkEntry =;
+  ZenohIdentityEntry =;
   BlockRingAuthorityEntry =;
   ClockAuthorityEntry =;
   SchedulingClassBand =;

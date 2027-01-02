@@ -41,6 +41,7 @@ pub mod virtio_mmio;
 mod zenoh_best_effort;
 #[cfg(test)]
 mod zenoh_congestion;
+pub mod zenoh_identity;
 #[cfg(test)]
 mod zenoh_lanes;
 pub mod zenoh_link;

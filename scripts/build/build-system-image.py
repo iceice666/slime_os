@@ -14,6 +14,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -60,6 +61,10 @@ def write_json(path: Path, value: object) -> None:
 ZENOH_SERVICE_INSTANCE = "zenoh-service"
 
 
+ZID_PATTERN = re.compile(r"(?:[0-9a-f]{2}){1,16}")
+IPV4_PATTERN = re.compile(r"(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])")
+
+
 def zenoh_environment(manifest: dict) -> dict[str, str]:
     """The compile-time knobs that size the Zenoh service, read from the manifest the closure builds.
 
@@ -86,10 +91,27 @@ def zenoh_environment(manifest: dict) -> dict[str, str]:
             "SLIME_ZENOH_SUBSCRIBERS": link.get("maxSubscribers"),
             "SLIME_ZENOH_TIMEOUT": link.get("reassemblyTimeoutMs"),
         })
+    # The identity is optional too. The zenoh id is text of lowercase hexadecimal, and the lease is a count.
+    identity = instance.get("zenohIdentity")
+    texts: dict[str, object] = {}
+    if isinstance(identity, dict):
+        texts["SLIME_ZENOH_ZID"] = identity.get("zid")
+        counts["SLIME_ZENOH_LEASE"] = identity.get("leaseMs")
+    # The peer the service dials is the address and port of the `networkDestinations` row of its instance, declared once.
+    rows = [row for row in manifest.get("networkDestinations") or [] if row.get("holder") == ZENOH_SERVICE_INSTANCE]
+    if len(rows) > 1:
+        fail(f"SLIME_ZENOH_PEER: {len(rows)} network destinations name the {ZENOH_SERVICE_INSTANCE} holder, the service dials one")
+    if rows and rows[0].get("addressKind") == "ipv4" and rows[0].get("transport") == "tcp":
+        texts["SLIME_ZENOH_PEER"] = rows[0].get("address")
+        counts["SLIME_ZENOH_PORT"] = rows[0].get("port")
     for knob, count in counts.items():
         if isinstance(count, bool) or not isinstance(count, int) or count <= 0:
             fail(f"{knob}: the manifest gives {count!r}, which is not a positive integer")
-    return {knob: str(count) for knob, count in counts.items()}
+    for knob, text in texts.items():
+        pattern = ZID_PATTERN if knob == "SLIME_ZENOH_ZID" else IPV4_PATTERN
+        if not isinstance(text, str) or pattern.fullmatch(text) is None:
+            fail(f"{knob}: the manifest gives {text!r}, which is not {'lowercase hexadecimal of 1 to 16 bytes' if knob == 'SLIME_ZENOH_ZID' else 'a dotted-decimal address'}")
+    return {**{knob: str(count) for knob, count in counts.items()}, **{knob: str(text) for knob, text in texts.items()}}
 
 
 def apply_parameters(manifest: dict, parameters: dict[str, str]) -> dict:

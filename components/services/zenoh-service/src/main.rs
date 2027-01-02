@@ -19,6 +19,7 @@ use slime_components::network_io::{
     Connection as ServiceConnection, NetworkIo, NetworkNotifications,
 };
 use slime_components::tick_clock::TickClock;
+use slime_components::zenoh_identity::{DEFAULT_ZID, Zid, ipv4, zid};
 use slime_components::zenoh_link::LinkOf;
 use slime_components::zenoh_link_limits_v3::{
     DEFAULT_FIGURES, LinkFigures, LinkLimits, service_with,
@@ -73,6 +74,24 @@ const SUBSCRIBERS: usize = FIGURES.max_subscribers + 3;
 /// The link the service builds, for the sample size and the figures it was built for.
 const SERVICE: LinkLimits = service_with(PAYLOAD as u64, FIGURES);
 const STACK_BYTES: u32 = 65536;
+
+/// The identity the service announces and the peer it dials, as the image builder read them from the manifest. A build the manifest
+/// gives none uses the values the service had. The cookie of `Config` is a listener's, and the service is a connector, so it is not one of
+/// them.
+const ZID: Zid = match option_env!("SLIME_ZENOH_ZID") {
+    Some(text) => zid(text),
+    None => DEFAULT_ZID,
+};
+const LEASE_MS: u64 = count(option_env!("SLIME_ZENOH_LEASE"), node::LEASE_MS as usize) as u64;
+const PEER: [u8; 4] = match option_env!("SLIME_ZENOH_PEER") {
+    Some(text) => ipv4(text),
+    None => node::ENDPOINT,
+};
+const PEER_PORT: usize = count(option_env!("SLIME_ZENOH_PORT"), node::PORT as usize);
+const PORT: u16 = {
+    assert!(PEER_PORT <= 65535, "a port is at most 65535");
+    PEER_PORT as u16
+};
 
 /// The count a build was given, or `default` when it was given none. The image builder sets the variable from the manifest. A
 /// value that is not digits only, or is zero, fails the build: a size must not fall back to a default.
@@ -259,9 +278,10 @@ fn main(_startup_arg: u32) {
         io: &mut io,
         connection: &connection,
     };
+    let zid = ZID;
     let config = Config {
-        zid: &[0xb2; 8],
-        lease_ms: node::LEASE_MS,
+        zid: zid.as_slice(),
+        lease_ms: LEASE_MS,
         initial_sn: 0,
         cookie: &[0xc0; 32],
     };
@@ -327,7 +347,7 @@ fn connect(io: &mut NetworkIo<'_>, clock: &TickClock) -> ServiceConnection {
     let start = monotonic_read().unwrap_or_else(|_| fail(b"clock read"));
     loop {
         let mut reply = io
-            .connect_ipv4(node::ENDPOINT, node::PORT)
+            .connect_ipv4(PEER, PORT)
             .unwrap_or_else(|_| fail(b"connect request"));
         if let Some(connection) = reply.take_connection() {
             return connection;
