@@ -444,7 +444,10 @@ impl<'a> ClientIo<'a> {
                         let page = self.data.as_ref().ok_or(ClientError::Lost)?;
                         out[done..done + size].copy_from_slice(&page[..size]);
                         done += size;
-                        index += 1;
+                        // The last chunk of the largest sample holds index 65535, so the index moves only when another follows.
+                        if !last {
+                            index += 1;
+                        }
                     }
                     Item::Sample {
                         row: usize::from(reply.row),
