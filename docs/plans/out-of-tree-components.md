@@ -76,8 +76,12 @@ Steps 4 and 5 are useful without step 6, because they remove a component's name 
 
 ## Open decisions
 
-- **Contract bound:** raise `maxContracts`, or stop exporting contracts that only tests use, such as `zenoh-stock-*`. A
-  higher bound alone fails again when the set grows.
+- **Contract bound:** the contract set holds 70 contracts at commit `08c82cefd`. The item `sdk-test-contracts` will take
+  out the six that only tests use. The other 64 fill the bound. Two of the 64, `io-resource/v2` and
+  `network-application/v4`, have a binding that no module names. Nine more public contracts are missing from the set,
+  because the headers of their bindings name no `gen_rust.zt`. They are `component-runtime-abi`, `data-volume`,
+  `zenoh-link-limits`, three versions of `zenoh-service-client`, `zenoh-service-grants`, `zenoh-service-grants-table`
+  and `zenoh-service-limits`. Decide the bound before the set gains them or a new contract.
 - **Release cost:** the syscall ABI changed after SDK 3.0.0. Each such change forces every external repository to upgrade.
   Decide how often to release before step 6.
 - **Evidence:** decide where the evidence of an external composition lives, and which SDK release it names.

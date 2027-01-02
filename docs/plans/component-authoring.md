@@ -49,9 +49,14 @@ platform record of one composition.
 
 Eleven contract families serve exams and no component. They are `exam-replay`, `listen-record`,
 `zenoh-digest-receipt`, `zenoh-external-receipt`, `zenoh-rmw-data`, `zenoh-rmw-graph`, `zenoh-rmw-session`,
-`zenoh-stock-fixtures`, `zenoh-stock-queries`, `zenoh-stock-undeclare` and `zenoh-wildcard`. They move to
-`contracts/exam/`. They stay versioned Zutai schemas. The SDK export then has a directory to exclude, which helps with
-the contract bound in the [out-of-tree plan](out-of-tree-components.md#open-decisions).
+`zenoh-stock-fixtures`, `zenoh-stock-queries`, `zenoh-stock-undeclare` and `zenoh-wildcard`. They keep their
+directories and stay versioned Zutai schemas. A move would change the graders of about 142 of 189 bound targets and the
+paths that at least four landed promises name.
+
+The SDK export counts six of the eleven, because their bindings are test fixtures in an exported crate. The item
+`sdk-test-contracts` will take out each contract that only a test build compiles. The export will derive them from the
+module declarations, so no list names them. The contract bound stays an open decision of the
+[out-of-tree plan](out-of-tree-components.md#open-decisions).
 
 ## Ports
 
@@ -264,7 +269,7 @@ The compiler gets its own area under `specs/`.
 
 | Step | Change | Exit condition |
 |---|---|---|
-| 1 | Stop new slot pins with reason `componentAbi`, new brokers and new attach protocols. Move the exam contracts. | A composition that adds such a pin is refused. Every moved contract keeps its gate. |
+| 1 | Stop new slot pins with reason `componentAbi`, new brokers and new attach protocols. Take the contracts that only tests use out of the SDK. | A composition that adds such a pin is refused. The SDK contract set holds no contract that only tests use. |
 | 2 | Add `port:` resolution and convert `zenoh-holder-publisher`. | Two instances of one ELF attach under two holder names in one boot. A port of another instance does not resolve. |
 | 3 | Add the session kind and the shared session contract. Convert the Zenoh client, then the network client. | One generated binding serves both clients. Each exam of the two clients passes. |
 | 4 | Add the call and operation forms, and convert the compositions that use the two brokers. | The call and operation exams pass with no broker in the composition. |
@@ -272,8 +277,8 @@ The compiler gets its own area under `specs/`.
 | 6 | Write the first Suyu release and the same holder in Suyu. | The Suyu ELF replaces the Rust ELF with no change to the composition except the component it names. |
 | 7 | Describe one robot leg: three joints, one sensor, a stop and a lost device. | The host check refuses a second owner of a joint, and a start before the leg is ready. |
 
-Two work items exist. The item `component-abi-pins-frozen` holds the slot pins of step 1. The item `port-names` holds
-step 2. The other steps have none, and neither has the rest of step 1.
+Three work items exist. The item `component-abi-pins-frozen` is done and holds the slot pins of step 1. The item
+`sdk-test-contracts` holds the contracts of step 1. The item `port-names` holds step 2. The other steps have none.
 
 Steps 1 to 5 need no Suyu. The parts of Suyu that use no session can start at any time. The session checker starts after
 step 3 fixes the session form. Step 7 supplies the composition that open question 7 of entry 35 asks for.
